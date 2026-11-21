@@ -10,6 +10,7 @@ import { getUserTimeZone } from "@/lib/tz-server";
 import {
   bucketKeyFor,
   calculateStreaks,
+  dayKey,
   getPeriodRange,
   getTodayRange,
   toYmd,
@@ -270,5 +271,56 @@ export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
     },
     taskStats,
     chartData,
+  };
+}
+
+export type DashboardSummary = {
+  dailyGoal: number;
+  todayDone: number;
+  todayFocusSeconds: number;
+  streak: number;
+  week: { key: string; label: string; count: number; isToday: boolean }[];
+};
+
+/** Everything the sidebar goal and the dashboard's right panel show. */
+export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const userId = await requireUserId();
+  const tz = await getUserTimeZone();
+  const week = getPeriodRange("week", 0, tz);
+  const todayKey = dayKey(new Date(), tz);
+
+  const [settings, weekSessions, dayKeys] = await Promise.all([
+    prisma.settings.findUnique({ where: { userId }, select: { dailyGoal: true } }),
+    prisma.pomodoroSession.findMany({
+      where: {
+        userId,
+        type: "FOCUS",
+        completed: true,
+        startedAt: { gte: week.start, lte: week.end },
+      },
+      select: { startedAt: true, duration: true },
+    }),
+    getCompletedDayKeys(userId, tz),
+  ]);
+
+  const counts = new Map<string, number>();
+  let todayFocusSeconds = 0;
+  for (const s of weekSessions) {
+    const key = dayKey(s.startedAt, tz);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (key === todayKey) todayFocusSeconds += s.duration;
+  }
+
+  return {
+    dailyGoal: settings?.dailyGoal ?? 8,
+    todayDone: counts.get(todayKey) ?? 0,
+    todayFocusSeconds,
+    streak: calculateStreaks(dayKeys, toYmd(new Date(), tz)).currentStreak,
+    week: week.buckets.map((b) => ({
+      key: b.key,
+      label: b.label.slice(-4, -1), // "Mar 2 (Mon)" -> "Mon"
+      count: counts.get(b.key) ?? 0,
+      isToday: b.key === todayKey,
+    })),
   };
 }

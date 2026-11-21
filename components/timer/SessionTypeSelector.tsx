@@ -23,18 +23,24 @@ export function SessionTypeSelector({
 }: SessionTypeSelectorProps) {
   return (
     <div className="flex justify-center">
-      <div className="flex items-center gap-1 bg-base-300 rounded-lg p-1">
+      <div
+        role="group"
+        aria-label="Session type"
+        className="flex items-center gap-0.5 rounded-xl border border-base-300 bg-side p-[3px]"
+      >
         {modes.map(({ value, label }) => (
           <button
             key={value}
+            type="button"
             onClick={() => !disabled && onModeChange(value)}
             disabled={disabled}
+            aria-pressed={currentMode === value}
             className={cn(
-              "px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-200 cursor-pointer",
+              "min-h-11 rounded-lg px-4 text-sm font-medium transition-colors",
               currentMode === value
-                ? "bg-base-100 text-base-content shadow-sm"
-                : "text-base-content/70 hover:text-base-content",
-              disabled && "cursor-not-allowed opacity-70",
+                ? "bg-neutral text-neutral-content"
+                : "text-muted hover:text-base-content",
+              disabled && currentMode !== value && "cursor-not-allowed opacity-60",
             )}
           >
             {label}

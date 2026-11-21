@@ -1,8 +1,10 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { Navbar } from "@/components/layout/Navbar";
-import { TimezoneSync } from "@/components/providers/TimezoneSync";
+import { getDashboardSummary } from "@/actions/sessions";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { AppHeader } from "@/components/layout/AppHeader";
 import { TimerProvider } from "@/components/providers/TimerProvider";
+import { TimezoneSync } from "@/components/providers/TimezoneSync";
 
 export default async function DashboardLayout({
   children,
@@ -12,15 +14,21 @@ export default async function DashboardLayout({
   const session = await auth();
   if (!session?.user) redirect("/");
 
+  const summary = await getDashboardSummary();
+
   return (
-    <div className="min-h-screen bg-base-200">
+    <div className="min-h-screen bg-page lg:flex">
       <TimezoneSync />
-      <Navbar user={session.user} />
-      <TimerProvider>
-        <main className="container mx-auto max-w-6xl px-4 py-8">
-          {children}
-        </main>
-      </TimerProvider>
+      <Sidebar
+        user={session.user}
+        goal={{ done: summary.todayDone, goal: summary.dailyGoal }}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader />
+        <TimerProvider>
+          <main className="flex-1">{children}</main>
+        </TimerProvider>
+      </div>
     </div>
   );
 }

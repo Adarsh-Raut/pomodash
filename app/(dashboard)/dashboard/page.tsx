@@ -3,58 +3,21 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getUserSettings } from "@/actions/settings";
-import { getRecentSessions, getTodaySessions } from "@/actions/sessions";
+import { getDashboardSummary } from "@/actions/sessions";
 import { getTasks } from "@/actions/tasks";
-import { formatDuration } from "@/lib/utils";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import DashboardLoading from "./loading";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Timer" };
 
 async function DashboardContent() {
-  const [settings, recentSessions, tasks, todaySessions] = await Promise.all([
+  const [settings, tasks, summary] = await Promise.all([
     getUserSettings(),
-    getRecentSessions(5),
     getTasks(),
-    getTodaySessions(),
+    getDashboardSummary(),
   ]);
 
-  const completed = todaySessions.filter(
-    (s: { completed: boolean; duration: number; startedAt: Date }) =>
-      s.completed,
-  );
-  const totalFocusTime = completed.reduce(
-    (
-      acc: number,
-      s: { completed: boolean; duration: number; startedAt: Date },
-    ) => acc + s.duration,
-    0,
-  );
-  const partialFocusTime = todaySessions
-    .filter((s: { completed: boolean }) => !s.completed)
-    .reduce(
-      (
-        acc: number,
-        s: { completed: boolean; duration: number; startedAt: Date },
-      ) => acc + s.duration,
-      0,
-    );
-
-  const todayStats = {
-    focusTime: formatDuration(totalFocusTime),
-    partialFocusTime: formatDuration(partialFocusTime),
-    completed: completed.length,
-    total: todaySessions.length,
-  };
-
-  return (
-    <DashboardClient
-      settings={settings}
-      recentSessions={recentSessions}
-      initialTasks={tasks}
-      todayStats={todayStats}
-    />
-  );
+  return <DashboardClient settings={settings} initialTasks={tasks} summary={summary} />;
 }
 
 export default function DashboardPage() {

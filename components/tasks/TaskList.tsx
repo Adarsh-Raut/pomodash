@@ -1,8 +1,8 @@
-// components/tasks/TaskList.tsx
+// components/tasks/TaskList.tsx — the "Up next" list
 "use client";
 
 import { useState, useTransition, useCallback } from "react";
-import { Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { createTask, updateTask, deleteTask } from "@/actions/tasks";
 import type { TaskData as Task } from "@/types";
 import { cn } from "@/lib/utils";
@@ -13,33 +13,15 @@ interface TaskListProps {
   onSelectTask: (taskId: string | null) => void;
   onTasksChange: (updater: (tasks: Task[]) => Task[]) => void;
 }
-function PomodoroCircles({
-  completed,
-  estimated,
-}: {
-  completed: number;
-  estimated: number;
-}) {
-  const total = Math.max(completed, estimated);
-  return (
-    <div className="flex items-center gap-1">
-      {Array.from({ length: total }).map((_, i) => (
-        <div
-          key={i}
-          className={cn(
-            "w-2 h-2 rounded-full transition-colors",
-            i < completed ? "bg-primary" : "bg-base-300",
-          )}
-        />
-      ))}
-    </div>
-  );
-}
+
+const ESTIMATES = [1, 2, 3, 4, 5, 6, 8];
 
 function AddTaskForm({
   onAdd,
+  pending,
 }: {
   onAdd: (title: string, estimated: number) => void;
+  pending: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -57,56 +39,59 @@ function AddTaskForm({
   if (!open) {
     return (
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="w-full flex items-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-base-300 text-base-content/70 hover:border-primary/50 hover:text-primary transition-all text-sm font-medium"
+        className="flex min-h-12 w-full items-center gap-2.5 border-t border-base-300 text-sm font-medium text-muted transition-colors hover:text-base-content"
       >
-        <span className="text-lg leading-none">+</span>
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         Add task
       </button>
     );
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-3 rounded-xl border-2 border-primary/50 bg-base-100 p-4"
-    >
-      <input
-        autoFocus
-        type="text"
-        placeholder="What are you working on?"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="input input-sm w-full bg-base-200 border-none focus:outline-none text-sm"
-        maxLength={200}
-      />
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-base-content/70">Est. pomodoros:</span>
-        {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => setEstimated(n)}
-            className={cn(
-              "w-7 h-7 rounded-lg text-xs font-bold transition-colors",
-              estimated === n
-                ? "bg-primary text-primary-content"
-                : "bg-base-200 text-base-content/70 hover:bg-base-300",
-            )}
-          >
-            {n}
-          </button>
-        ))}
+    <form onSubmit={handleSubmit} className="space-y-3 border-t border-base-300 pt-4">
+      <div>
+        <label htmlFor="new-task-title" className="mb-1.5 block text-xs font-medium text-muted">
+          Task name
+        </label>
+        <input
+          id="new-task-title"
+          autoFocus
+          type="text"
+          placeholder="e.g. Write the project brief"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="input h-11 w-full rounded-xl border-base-300 bg-base-200 text-sm"
+          maxLength={200}
+        />
       </div>
+      <fieldset>
+        <legend className="mb-1.5 text-xs font-medium text-muted">Estimated pomodoros</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {ESTIMATES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setEstimated(n)}
+              aria-pressed={estimated === n}
+              className={cn(
+                "h-11 w-11 rounded-lg text-sm font-semibold transition-colors",
+                estimated === n
+                  ? "bg-primary text-primary-content"
+                  : "border border-base-300 bg-base-200 text-muted hover:text-base-content",
+              )}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary btn-sm">
-          Add Task
+        <button type="submit" disabled={pending || !title.trim()} className="btn btn-primary h-11 rounded-xl">
+          Add task
         </button>
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="btn btn-ghost btn-sm"
-        >
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost h-11 rounded-xl">
           Cancel
         </button>
       </div>
@@ -128,67 +113,57 @@ function TaskItem({
   onDelete: () => void;
 }) {
   return (
-    <div
-      className={cn(
-        "group flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all cursor-pointer",
-        isActive
-          ? "border-primary bg-primary/10 shadow-sm"
-          : "border-base-300 bg-base-100 hover:border-primary/40",
-      )}
-      onClick={onSelect}
-    >
-      {/* Completion button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onComplete();
-        }}
-        title="Mark as done"
+    <li className="group border-t border-base-300 first:border-t-0">
+      <div
         className={cn(
-          "w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-all hover:scale-110",
-          isActive
-            ? "border-primary bg-primary/10 hover:border-primary"
-            : "border-base-300 hover:border-primary",
+          "-mx-2 flex min-h-12 items-center rounded-lg px-1 transition-colors",
+          isActive ? "bg-neutral" : "hover:bg-base-300/30",
         )}
       >
-        {isActive && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
-      </button>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0 space-y-1">
-        <p
-          className={cn(
-            "text-sm font-semibold truncate",
-            isActive ? "text-base-content" : "text-base-content/80",
-          )}
+        <button
+          type="button"
+          onClick={onComplete}
+          title="Mark as done"
+          aria-label={`Mark ${task.title} as done`}
+          className="group/check inline-flex h-11 w-11 shrink-0 items-center justify-center"
         >
-          {task.title}
-        </p>
-        <div className="flex items-center gap-2">
-          <PomodoroCircles
-            completed={task.completedPomodoros}
-            estimated={task.estimatedPomodoros}
-          />
-          <span className="text-xs text-base-content/70">
+          <span
+            className={cn(
+              "flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.5px] transition-colors",
+              isActive ? "border-signal bg-signal" : "border-muted group-hover/check:border-signal",
+            )}
+          >
+            <Check className="hidden h-2.5 w-2.5 text-primary-content group-hover/check:block" aria-hidden="true" />
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            onSelect();
+            // After a mouse click, release focus so Space starts the timer
+            // (keyboard users keep focus where they are).
+            if (e.detail > 0) e.currentTarget.blur();
+          }}
+          aria-pressed={isActive}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left text-sm font-medium"
+        >
+          <span className="min-w-0 flex-1 truncate">{task.title}</span>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
             {task.completedPomodoros}/{task.estimatedPomodoros}
           </span>
-        </div>
-      </div>
-
-      {/* Always visible on mobile, hover-revealed on larger screens */}
-      {!isActive && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className="shrink-0 cursor-pointer rounded-md p-1 text-error transition-all duration-200 sm:text-base-content/20 sm:opacity-0 sm:group-hover:opacity-100 sm:hover:text-error sm:hover:scale-110"
-          aria-label={`Delete ${task.title}`}
-        >
-          <Trash2 className="w-4 h-4" strokeWidth={2} />
         </button>
-      )}
-    </div>
+        {!isActive && (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete ${task.title}`}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-error"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -198,85 +173,90 @@ export function TaskList({
   onSelectTask,
   onTasksChange,
 }: TaskListProps) {
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
-  const handleAdd = useCallback(
-    (title: string, estimatedPomodoros: number) => {
+  const run = useCallback(
+    (work: () => Promise<void>) => {
+      setError(null);
       startTransition(async () => {
-        const newTask = await createTask({ title, estimatedPomodoros });
-        onTasksChange((currentTasks) => [newTask, ...currentTasks]);
-        onSelectTask(newTask.id);
+        try {
+          await work();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+        }
       });
     },
-    [onSelectTask, onTasksChange],
+    [],
+  );
+
+  const handleAdd = useCallback(
+    (title: string, estimatedPomodoros: number) =>
+      run(async () => {
+        const newTask = await createTask({ title, estimatedPomodoros });
+        onTasksChange((current) => [newTask, ...current]);
+        onSelectTask(newTask.id);
+      }),
+    [onSelectTask, onTasksChange, run],
   );
 
   const handleComplete = useCallback(
-    (taskId: string) => {
-      startTransition(async () => {
+    (taskId: string) =>
+      run(async () => {
         await updateTask(taskId, { completed: true });
-        onTasksChange((currentTasks) =>
-          currentTasks.filter((t) => t.id !== taskId),
-        );
+        onTasksChange((current) => current.filter((t) => t.id !== taskId));
         if (activeTaskId === taskId) onSelectTask(null);
-      });
-    },
-    [activeTaskId, onSelectTask, onTasksChange],
+      }),
+    [activeTaskId, onSelectTask, onTasksChange, run],
   );
 
   const handleDelete = useCallback(
-    (taskId: string) => {
-      startTransition(async () => {
+    (taskId: string) =>
+      run(async () => {
         await deleteTask(taskId);
-        onTasksChange((currentTasks) =>
-          currentTasks.filter((t) => t.id !== taskId),
-        );
+        onTasksChange((current) => current.filter((t) => t.id !== taskId));
         if (activeTaskId === taskId) onSelectTask(null);
-      });
-    },
-    [activeTaskId, onSelectTask, onTasksChange],
+      }),
+    [activeTaskId, onSelectTask, onTasksChange, run],
   );
 
   return (
-    <div className="card bg-base-100 shadow">
-      <div className="card-body gap-4 p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-base">Tasks</h3>
-          <span className="text-xs text-base-content/70">
-            {tasks.length} task{tasks.length !== 1 ? "s" : ""}
-          </span>
-        </div>
-
-        {/* Hint when no task selected */}
-        {!activeTaskId && tasks.length > 0 && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20">
-            <span className="text-primary text-sm">👆</span>
-            <span className="text-xs text-primary font-medium">
-              Select a task to start your pomodoro
-            </span>
-          </div>
-        )}
-
-        <AddTaskForm onAdd={handleAdd} />
-
-        <div className="space-y-2">
-          {tasks.length === 0 && (
-            <p className="text-sm text-base-content/70 text-center py-6">
-              Add a task to get started!
-            </p>
-          )}
-          {tasks.map((task) => (
-            <TaskItem
-              key={task.id}
-              task={task}
-              isActive={task.id === activeTaskId}
-              onSelect={() => onSelectTask(task.id)}
-              onComplete={() => handleComplete(task.id)}
-              onDelete={() => handleDelete(task.id)}
-            />
-          ))}
-        </div>
+    <section aria-labelledby="up-next-heading">
+      <div className="mb-2 flex items-baseline justify-between">
+        <h2 id="up-next-heading" className="text-sm font-semibold">
+          Up next
+        </h2>
+        <span className="text-xs text-muted">
+          {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+        </span>
       </div>
-    </div>
+
+      {tasks.length === 0 && (
+        <p className="border-t border-base-300 py-4 text-sm text-muted">
+          Nothing queued. Add a task to start your first pomodoro.
+        </p>
+      )}
+
+      <ul className="m-0 list-none p-0">
+        {tasks.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            isActive={activeTaskId === task.id}
+            onSelect={() => onSelectTask(task.id)}
+            onComplete={() => handleComplete(task.id)}
+            onDelete={() => handleDelete(task.id)}
+          />
+        ))}
+      </ul>
+
+      <AddTaskForm onAdd={handleAdd} pending={pending} />
+
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-error">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

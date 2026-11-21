@@ -22,20 +22,20 @@ export function TimerControls({
   onSkip,
 }: TimerControlsProps) {
   return (
-    <div className="flex items-center justify-center gap-4">
-      {/* Reset — always visible when not idle */}
+    <div className="flex items-center justify-center gap-3">
       {status !== "idle" && (
         <button
+          type="button"
           onClick={onReset}
-          className="btn btn-ghost btn-circle transition-transform duration-150 ease-out"
+          className="btn btn-ghost h-12 w-12 rounded-xl border border-base-300 p-0"
           aria-label="Reset timer"
         >
-          <RotateCcw className="w-5 h-5" />
+          <RotateCcw className="h-5 w-5" />
         </button>
       )}
 
-      {/* Primary action button */}
       <button
+        type="button"
         onClick={
           status === "idle" || status === "completed"
             ? onStart
@@ -43,23 +43,23 @@ export function TimerControls({
               ? onPause
               : onResume
         }
-        className="btn btn-primary btn-wide h-14 text-lg font-bold transition-transform duration-150 ease-out hover:scale-105 active:scale-95"
+        className="btn btn-primary h-13 min-w-52 rounded-xl text-base font-semibold shadow-lg shadow-primary/25"
         aria-label={status === "running" ? "Pause timer" : "Start timer"}
       >
         {status === "idle" && "Start"}
         {status === "running" && "Pause"}
         {status === "paused" && "Resume"}
-        {status === "completed" && "Start Next"}
+        {status === "completed" && "Start next"}
       </button>
 
-      {/* Skip — visible when running or paused */}
       {(status === "running" || status === "paused") && (
         <button
+          type="button"
           onClick={onSkip}
-          className="btn btn-ghost btn-circle transition-transform duration-150 ease-out"
+          className="btn btn-ghost h-12 w-12 rounded-xl border border-base-300 p-0"
           aria-label="Skip to next session"
         >
-          <SkipForward className="w-5 h-5" />
+          <SkipForward className="h-5 w-5" />
         </button>
       )}
     </div>

@@ -27,7 +27,7 @@ export function TimerDisplay({
 
   const strokeColor =
     mode === "focus"
-      ? "stroke-primary"
+      ? "stroke-signal"
       : mode === "short_break"
         ? "stroke-secondary"
         : "stroke-accent";
@@ -35,56 +35,49 @@ export function TimerDisplay({
   const statusLabel =
     status === "running"
       ? mode === "focus"
-        ? "focusing..."
+        ? "focusing"
         : mode === "short_break"
           ? "short break"
           : "long break"
       : status === "paused"
         ? "paused"
         : status === "completed"
-          ? "done!"
+          ? "done"
           : "ready";
+
+  const minutes = Math.floor(timeRemaining / 60);
+  const seconds = timeRemaining % 60;
 
   return (
     <div className="flex justify-center">
-      <div className="relative w-56 h-56">
-        <svg
-          className="w-full h-full -rotate-90"
-          viewBox="0 0 200 200"
-          aria-hidden="true"
-        >
-          {/* Track */}
-          <circle
-            cx="100"
-            cy="100"
-            r={RADIUS}
-            fill="none"
-            className="stroke-base-300"
-            strokeWidth="8"
-          />
-          {/* Progress */}
+      <div
+        className="relative h-72 w-72 max-w-full sm:h-80 sm:w-80"
+        role="img"
+        aria-label={`${minutes} minutes ${seconds} seconds remaining, ${statusLabel}`}
+      >
+        <svg className="h-full w-full -rotate-90" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r={RADIUS} fill="none" className="stroke-track" strokeWidth="9" />
           <circle
             cx="100"
             cy="100"
             r={RADIUS}
             fill="none"
             className={strokeColor}
-            strokeWidth="8"
+            strokeWidth="9"
             strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={strokeDashoffset}
             style={{
-              transition:
-                status === "running" ? "stroke-dashoffset 500ms linear" : "none",
+              transition: status === "running" ? "stroke-dashoffset 500ms linear" : "none",
             }}
           />
         </svg>
 
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-5xl font-bold tabular-nums text-base-content">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1" aria-hidden="true">
+          <span className="text-6xl font-semibold tabular-nums tracking-tight text-base-content sm:text-7xl">
             {formatTime(timeRemaining)}
           </span>
-          <span className="text-sm text-base-content/70 mt-1">{statusLabel}</span>
+          <span className="text-sm text-muted">{statusLabel}</span>
         </div>
       </div>
     </div>

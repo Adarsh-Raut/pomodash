@@ -1,49 +1,21 @@
+import { Skeleton } from "@/components/ui/Skeleton";
+
 export default function DashboardLoading() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 space-y-6">
-        {/* Timer skeleton */}
-        <div className="card bg-base-100 shadow-xl">
-          <div className="card-body gap-6 py-8 items-center">
-            {/* Squarish tab selector */}
-            <div className="flex items-center gap-1 bg-base-300 rounded-lg p-1">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-8 w-24 rounded-md" />
-              ))}
-            </div>
-            <div className="skeleton w-56 h-56 rounded-full" />
-            <div className="skeleton h-14 w-48 rounded-xl" />
-          </div>
-        </div>
-        {/* Task list skeleton */}
-        <div className="card bg-base-100 shadow">
-          <div className="card-body gap-4 p-5">
-            <div className="skeleton h-5 w-20" />
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="skeleton h-14 w-full rounded-xl" />
-            ))}
-          </div>
-        </div>
+    <div className="flex min-h-[calc(100vh-4rem)] flex-col xl:flex-row" role="status" aria-label="Loading timer">
+      <div className="flex flex-1 flex-col items-center justify-center gap-7 px-4 py-10">
+        <Skeleton className="h-12 w-72 rounded-xl" />
+        <Skeleton className="h-72 w-72 rounded-full sm:h-80 sm:w-80" />
+        <Skeleton className="h-13 w-52 rounded-xl" />
       </div>
-      <div className="space-y-6">
-        <div className="card bg-base-100 shadow">
-          <div className="card-body gap-4">
-            <div className="skeleton h-5 w-16" />
-            <div className="grid grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-12 rounded-lg" />
-              ))}
-            </div>
-          </div>
+      <div className="flex w-full flex-col gap-8 border-t border-base-300 p-6 xl:w-80 xl:border-l xl:border-t-0">
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-20" />
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-11 w-full rounded-lg" />
+          ))}
         </div>
-        <div className="card bg-base-100 shadow">
-          <div className="card-body gap-3">
-            <div className="skeleton h-5 w-32" />
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="skeleton h-10 w-full rounded-lg" />
-            ))}
-          </div>
-        </div>
+        <Skeleton className="h-24 w-full rounded-lg" />
       </div>
     </div>
   );
