@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
 const SIZES = [375, 768, 1280];
+const THEME = process.env.THEME ?? "dark"; // THEME=light to sweep the light theme
 const PUBLIC = ["/"];
 const PRIVATE = ["/dashboard", "/stats", "/leaderboard", "/settings"];
 
@@ -30,7 +31,9 @@ async function sweep(ctx, path, width) {
   const small = await page.evaluate(() =>
     [...document.querySelectorAll("button, a, [role=button], input, select")]
       .filter((el) => {
-        const r = el.getBoundingClientRect();
+        // A checkbox/switch is operated through its label row, so measure that.
+        const target = el.matches("input[type=checkbox]") ? el.closest("label") ?? el : el;
+        const r = target.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
       })
       .map((el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 30)),
@@ -45,9 +48,11 @@ async function sweep(ctx, path, width) {
 }
 
 const anon = await browser.newContext();
+await anon.addInitScript((t) => localStorage.setItem("theme", t), THEME);
 for (const path of PUBLIC) for (const w of SIZES) await sweep(anon, path, w);
 
 const login = await browser.newContext();
+await login.addInitScript((t) => localStorage.setItem("theme", t), THEME);
 const lp = await login.newPage();
 await lp.goto(BASE);
 await lp.selectOption("#dev-login-user", "alice@example.com");

@@ -152,6 +152,20 @@ async function openDashboard(tz = "UTC") {
   await ctx.close();
 }
 
+// 7. Space starts and pauses the timer after picking a task with the mouse.
+{
+  const { ctx, page } = await openDashboard();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Pause timer" }).waitFor({ timeout: 3000 }).catch(() => {});
+  const running = await page.getByRole("button", { name: "Pause timer" }).isVisible();
+  await page.keyboard.press("Space");
+  await page.getByText("paused", { exact: true }).waitFor({ timeout: 3000 }).catch(() => {});
+  const paused = await page.getByText("paused", { exact: true }).isVisible();
+  check("Space starts then pauses the timer", running && paused, `running=${running} paused=${paused}`);
+  await page.getByRole("button", { name: "Reset timer" }).click(); // leaves no partial: <60s
+  await ctx.close();
+}
+
 await browser.close();
 await db.end();
 console.log(failures === 0 ? "\nAll timer e2e checks passed" : `\n${failures} check(s) failed`);
