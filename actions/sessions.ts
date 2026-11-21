@@ -1,90 +1,49 @@
-// src/actions/sessions.ts
+// actions/sessions.ts
 "use server";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { revalidatePath, revalidateTag } from "next/cache";
-import { z } from "zod";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import type { CreateSessionInput } from "@/types";
-import { unstable_cache } from "next/cache";
-import { getDateRange } from "@/lib/utils";
-import { getStatsDateRange, type StatsPeriod } from "@/lib/stats";
+import { recordSession } from "@/lib/sessions";
+import { getUserTimeZone } from "@/lib/tz-server";
+import {
+  bucketKeyFor,
+  calculateStreaks,
+  getPeriodRange,
+  getTodayRange,
+  toYmd,
+  type StatsPeriod,
+} from "@/lib/tz";
 import { getTaskStats } from "./tasks";
 
-// Input validation schema
-const createSessionSchema = z.object({
-  type: z.enum(["FOCUS", "SHORT_BREAK", "LONG_BREAK"]),
-  duration: z.number().int().positive().max(7200),
-  completed: z.boolean(),
-  notes: z.string().max(500).optional(),
-  taskId: z.string().optional(), // add this
-});
+async function requireUserId() {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  return session.user.id;
+}
+
 export async function createSession(input: CreateSessionInput) {
   // Always authenticate in Server Actions — never trust the caller
-  const session = await auth();
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-
-  // Validate input with Zod — never trust client data
-  const validated = createSessionSchema.parse(input);
-
-  const pomodoroSession = await prisma.$transaction(async (tx) => {
-    let safeTaskId: string | undefined;
-
-    if (validated.taskId && validated.type === "FOCUS") {
-      const task = await tx.task.findFirst({
-        where: {
-          id: validated.taskId,
-          userId: session.user.id,
-          deletedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (!task) {
-        throw new Error("Task not found");
-      }
-
-      safeTaskId = task.id;
-    }
-
-    if (validated.completed && validated.type === "FOCUS" && safeTaskId) {
-      await tx.task.update({
-        where: { id: safeTaskId, userId: session.user.id },
-        data: { completedPomodoros: { increment: 1 } },
-      });
-    }
-
-    return tx.pomodoroSession.create({
-      data: {
-        userId: session.user.id,
-        type: validated.type,
-        duration: validated.duration,
-        completed: validated.completed,
-        completedAt: validated.completed ? new Date() : null,
-        notes: validated.notes,
-        taskId: safeTaskId,
-      },
-    });
-  });
+  const userId = await requireUserId();
+  const pomodoroSession = await recordSession(userId, input);
 
   // Invalidate the stats pages so they re-fetch fresh data
   revalidatePath("/dashboard");
   revalidatePath("/stats");
-  revalidateTag(`sessions-${session.user.id}`, "max");
+  revalidateTag(`sessions-${userId}`, "max");
+  revalidateTag("leaderboard", "max");
 
   return pomodoroSession;
 }
 
 export async function getRecentSessions(limit = 10) {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = await requireUserId();
 
   return prisma.pomodoroSession.findMany({
-    where: { userId: session.user.id },
+    where: { userId },
     orderBy: { startedAt: "desc" },
-    take: limit,
+    take: Math.min(Math.max(limit, 1), 50),
     select: {
       id: true,
       userId: true,
@@ -99,44 +58,32 @@ export async function getRecentSessions(limit = 10) {
   });
 }
 
-export async function getSessionStats(period: "day" | "week" | "month") {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-
-  const { start, end } = getDateRange(period);
-  const userId = session.user.id;
+/** Today's focus sessions in the user's time zone. */
+export async function getTodaySessions() {
+  const userId = await requireUserId();
+  const tz = await getUserTimeZone();
+  const { start, end } = getTodayRange(tz);
 
   return unstable_cache(
-    async () => {
-      return prisma.pomodoroSession.findMany({
-        where: {
-          userId,
-          startedAt: { gte: start, lte: end },
-          type: "FOCUS",
-        },
+    async () =>
+      prisma.pomodoroSession.findMany({
+        where: { userId, startedAt: { gte: start, lte: end }, type: "FOCUS" },
         orderBy: { startedAt: "asc" },
-        select: {
-          completed: true,
-          duration: true,
-          startedAt: true,
-        },
-      });
-    },
-    [`sessions-${userId}-${period}`],
+        select: { completed: true, duration: true, startedAt: true },
+      }),
+    [`sessions-${userId}-day-${tz}-${start.getTime()}`],
     { revalidate: 60, tags: [`sessions-${userId}`] },
   )();
 }
-// add this to the bottom of actions/sessions.ts
+
 export async function getLeaderboard() {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = await requireUserId();
 
-  const userId = session.user.id;
-
-  return unstable_cache(
+  // The ranking is the same for everyone, so it is cached once; only the
+  // "this is me" flag is per-viewer.
+  const rows = await unstable_cache(
     async () => {
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
       const results = await prisma.pomodoroSession.groupBy({
         by: ["userId"],
@@ -151,59 +98,29 @@ export async function getLeaderboard() {
         take: 20,
       });
 
-      const userIds = results.map((r: (typeof results)[number]) => r.userId);
       const users = await prisma.user.findMany({
-        where: { id: { in: userIds } },
+        where: { id: { in: results.map((r) => r.userId) } },
         select: { id: true, name: true, image: true },
       });
+      const userMap = new Map(users.map((u) => [u.id, u]));
 
-      type LeaderboardUser = {
-        id: string;
-        name: string | null;
-        image: string | null;
-      };
-      const userMap = new Map<string, LeaderboardUser>(
-        users.map((u: LeaderboardUser) => [u.id, u]),
-      );
-
-      return results.map((r: (typeof results)[number], index: number) => ({
+      return results.map((r, index) => ({
         rank: index + 1,
         userId: r.userId,
         name: userMap.get(r.userId)?.name ?? "Anonymous",
         image: userMap.get(r.userId)?.image ?? null,
         totalFocusTime: r._sum.duration ?? 0,
         sessionsCompleted: r._count.id,
-        isCurrentUser: r.userId === userId,
       }));
     },
-    [`leaderboard-${userId}`],
+    ["leaderboard"],
     { revalidate: 300, tags: ["leaderboard"] },
   )();
+
+  return rows.map((r) => ({ ...r, isCurrentUser: r.userId === userId }));
 }
 
-export async function getSessionsInRange(start: Date, end: Date) {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-
-  return prisma.pomodoroSession.findMany({
-    where: {
-      userId: session.user.id,
-      type: "FOCUS",
-      completed: true,
-      startedAt: { gte: start, lte: end },
-      taskId: { not: null },
-    },
-    select: {
-      taskId: true,
-      duration: true,
-      startedAt: true,
-      task: { select: { id: true, title: true } },
-    },
-    orderBy: { startedAt: "asc" },
-  });
-}
-
-export type ChartBucket = { date: string; dateObj: Date };
+export type ChartBucket = { key: string; date: string };
 export type ChartTask = { id: string; title: string };
 export type ChartDataPoint = { date: string; [key: string]: string | number };
 export type ChartData = {
@@ -220,71 +137,19 @@ function getChartTaskTitle(title: string, completed: boolean) {
   return completed ? title : `${title} (partial)`;
 }
 
-function getChartDateRange(
-  period: StatsPeriod,
-  offset: number
-): { start: Date; end: Date; buckets: ChartBucket[] } {
-  const { start, end } = getStatsDateRange(period, offset);
-  const startOfDay = (d: Date) => {
-    const c = new Date(d);
-    c.setHours(0, 0, 0, 0);
-    return c;
-  };
-  const endOfDay = (d: Date) => {
-    const c = new Date(d);
-    c.setHours(23, 59, 59, 999);
-    return c;
-  };
-
-  if (period === "week") {
-    const buckets = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      return {
-        dateObj: startOfDay(d),
-        date:
-          d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
-          ` (${d.toLocaleDateString("en-US", { weekday: "short" })})`,
-      };
-    });
-    return { start, end, buckets };
-  }
-
-  if (period === "month") {
-    const buckets = Array.from({ length: end.getDate() }, (_, i) => {
-      const d = new Date(start.getFullYear(), start.getMonth(), i + 1);
-      return {
-        dateObj: startOfDay(d),
-        date: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      };
-    });
-    return { start: startOfDay(start), end: endOfDay(end), buckets };
-  }
-
-  const buckets = Array.from({ length: 12 }, (_, m) => {
-    const d = new Date(start.getFullYear(), m, 1);
-    return {
-      dateObj: startOfDay(d),
-      date: d.toLocaleDateString("en-US", { month: "short" }),
-    };
-  });
-  return { start: startOfDay(start), end: endOfDay(end), buckets };
-}
-
 export async function getChartData(
   period: StatsPeriod,
-  offset: number
+  offset: number,
 ): Promise<ChartData> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-
-  const { start, end, buckets } = getChartDateRange(period, offset);
+  const userId = await requireUserId();
+  const tz = await getUserTimeZone();
+  const range = getPeriodRange(period, offset, tz);
 
   const sessions = await prisma.pomodoroSession.findMany({
     where: {
-      userId: session.user.id,
+      userId,
       type: "FOCUS",
-      startedAt: { gte: start, lte: end },
+      startedAt: { gte: range.start, lte: range.end },
       taskId: { not: null },
     },
     select: {
@@ -301,161 +166,100 @@ export async function getChartData(
     string,
     { id: string; title: string; latestStartedAt: number }
   >();
-  sessions.forEach((s) => {
-    if (!s.task || !s.taskId) return;
+  for (const s of sessions) {
+    if (!s.task || !s.taskId) continue;
 
     const chartTaskId = getChartTaskKey(s.taskId, s.completed);
-    const latestStartedAt = new Date(s.startedAt).getTime();
+    const startedAt = s.startedAt.getTime();
     const existing = taskMap.get(chartTaskId);
 
     taskMap.set(chartTaskId, {
       id: chartTaskId,
       title: getChartTaskTitle(s.task.title, s.completed),
       latestStartedAt: existing
-        ? Math.max(existing.latestStartedAt, latestStartedAt)
-        : latestStartedAt,
+        ? Math.max(existing.latestStartedAt, startedAt)
+        : startedAt,
     });
-  });
+  }
   const tasks = Array.from(taskMap.values())
     .sort((a, b) => a.latestStartedAt - b.latestStartedAt)
     .map(({ id, title }) => ({ id, title }));
 
-  const bucketKeyToIndex = new Map<string, number>();
-  buckets.forEach(({ dateObj }, index) => {
-    const key =
-      period === "year"
-        ? `${dateObj.getFullYear()}-${dateObj.getMonth()}`
-        : dateObj.toDateString();
-    bucketKeyToIndex.set(key, index);
-  });
+  const bucketIndex = new Map(range.buckets.map((b, i) => [b.key, i]));
 
-  const data: ChartDataPoint[] = buckets.map(({ date }) => {
-    const row: ChartDataPoint = { date };
-    tasks.forEach((task) => {
-      row[task.id] = 0;
-    });
+  const data: ChartDataPoint[] = range.buckets.map(({ label }) => {
+    const row: ChartDataPoint = { date: label };
+    for (const task of tasks) row[task.id] = 0;
     return row;
   });
 
-  sessions.forEach((session) => {
-    if (!session.taskId) return;
+  for (const s of sessions) {
+    if (!s.taskId) continue;
+    const index = bucketIndex.get(bucketKeyFor(s.startedAt, range.bucketUnit, tz));
+    if (index === undefined) continue;
+    const key = getChartTaskKey(s.taskId, s.completed);
+    data[index][key] = ((data[index][key] as number) || 0) + s.duration / 60;
+  }
 
-    const startedAt = new Date(session.startedAt);
-    const bucketKey =
-      period === "year"
-        ? `${startedAt.getFullYear()}-${startedAt.getMonth()}`
-        : startedAt.toDateString();
-    const bucketIndex = bucketKeyToIndex.get(bucketKey);
-    const chartTaskId = getChartTaskKey(session.taskId, session.completed);
-
-    if (bucketIndex === undefined) return;
-
-    const currentValue = data[bucketIndex][chartTaskId];
-    data[bucketIndex][chartTaskId] =
-      typeof currentValue === "number"
-        ? currentValue + session.duration / 60
-        : session.duration / 60;
-  });
-
-  data.forEach((row) => {
-    tasks.forEach((task) => {
+  for (const row of data) {
+    for (const task of tasks) {
       row[task.id] = Math.round((row[task.id] as number) || 0);
-    });
-  });
+    }
+  }
 
-  return { buckets, tasks, data };
+  return {
+    buckets: range.buckets.map((b) => ({ key: b.key, date: b.label })),
+    tasks,
+    data,
+  };
 }
 
-function calculateStreaks(sessions: { startedAt: Date; completed: boolean }[]) {
-  const completedDays = new Set(
-    sessions
-      .filter((session) => session.completed)
-      .map((session) => new Date(session.startedAt).toDateString()),
-  );
-
-  let currentStreak = 0;
-  const checking = new Date();
-  for (let i = 0; i < 365; i++) {
-    if (completedDays.has(checking.toDateString())) {
-      currentStreak++;
-      checking.setDate(checking.getDate() - 1);
-    } else if (i === 0) {
-      checking.setDate(checking.getDate() - 1);
-    } else {
-      break;
-    }
-  }
-
-  const sortedDays = Array.from(completedDays)
-    .map((day) => new Date(day))
-    .sort((a, b) => a.getTime() - b.getTime());
-
-  let longestStreak = 0;
-  let temp = 0;
-  for (let i = 0; i < sortedDays.length; i++) {
-    if (i === 0) temp = 1;
-    else {
-      const diff =
-        (sortedDays[i].getTime() - sortedDays[i - 1].getTime()) / 86400000;
-      temp = diff === 1 ? temp + 1 : 1;
-    }
-    longestStreak = Math.max(longestStreak, temp);
-  }
-
-  return { currentStreak, longestStreak };
+/** Distinct days (in the user's zone) with a completed focus session. */
+async function getCompletedDayKeys(userId: string, tz: string) {
+  const rows = await prisma.$queryRaw<{ day: string }[]>`
+    SELECT DISTINCT to_char(("startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day
+    FROM "PomodoroSession"
+    WHERE "userId" = ${userId} AND "type" = 'FOCUS' AND "completed" = true
+  `;
+  return rows.map((r) => r.day);
 }
 
 export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = await requireUserId();
+  const tz = await getUserTimeZone();
+  const range = getPeriodRange(period, offset, tz);
 
-  const { start, end, label } = getStatsDateRange(period, offset);
-
-  const [rangeSessions, allFocusSessions, taskStats, chartData] = await Promise.all([
+  const [rangeSessions, dayKeys, taskStats, chartData] = await Promise.all([
     prisma.pomodoroSession.findMany({
       where: {
-        userId: session.user.id,
+        userId,
         type: "FOCUS",
-        startedAt: { gte: start, lte: end },
+        startedAt: { gte: range.start, lte: range.end },
       },
       orderBy: { startedAt: "asc" },
-      select: {
-        completed: true,
-        duration: true,
-        startedAt: true,
-      },
+      select: { completed: true, duration: true },
     }),
-    prisma.pomodoroSession.findMany({
-      where: {
-        userId: session.user.id,
-        type: "FOCUS",
-      },
-      orderBy: { startedAt: "asc" },
-      select: {
-        completed: true,
-        startedAt: true,
-      },
-    }),
+    getCompletedDayKeys(userId, tz),
     getTaskStats(period, offset),
     getChartData(period, offset),
   ]);
 
   const completedSessions = rangeSessions.filter((item) => item.completed);
-  const totalFocusTime = completedSessions.reduce(
-    (sum, item) => sum + item.duration,
-    0,
-  );
+  const totalFocusTime = completedSessions.reduce((sum, i) => sum + i.duration, 0);
   const partialFocusTime = rangeSessions
     .filter((item) => !item.completed)
-    .reduce((sum, item) => sum + item.duration, 0);
-  const { currentStreak, longestStreak } = calculateStreaks(allFocusSessions);
+    .reduce((sum, i) => sum + i.duration, 0);
+  const { currentStreak, longestStreak } = calculateStreaks(
+    dayKeys,
+    toYmd(new Date(), tz),
+  );
 
   return {
     period,
     offset,
-    label,
+    label: range.label,
     cards: {
-      label,
+      label: range.label,
       totalFocusTime,
       partialFocusTime,
       completedSessions: completedSessions.length,

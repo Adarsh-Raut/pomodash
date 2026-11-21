@@ -7,7 +7,7 @@ import { RecentSessions } from "@/components/stats/RecentSessions";
 import { TaskList } from "@/components/tasks/TaskList";
 import { getRecentSessions } from "@/actions/sessions";
 import type { UserSettings, PomodoroSessionData } from "@/types";
-import type { Task } from "@prisma/client";
+import type { TaskData as Task } from "@/types";
 
 interface TodayStats {
   focusTime: string;

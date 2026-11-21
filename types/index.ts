@@ -1,6 +1,7 @@
 // types/index.ts
 export * from "./session";
 export * from "./settings";
+export * from "./task";
 
 export type TimerMode = "focus" | "short_break" | "long_break";
 export type TimerStatus = "idle" | "running" | "paused" | "completed";

@@ -3,6 +3,7 @@
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { limitUser } from "@/lib/rate-limit";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -21,28 +22,29 @@ const updateSettingsSchema = z.object({
 export async function getUserSettings() {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = session.user.id;
 
-  let settings = await prisma.settings.findUnique({
-    where: { userId: session.user.id },
-  });
+  // ON CONFLICT DO NOTHING, then read: concurrent first-time requests can't
+  // collide on the unique userId (Prisma's upsert is not atomic).
+  await ensureSettings(userId);
+  return prisma.settings.findUniqueOrThrow({ where: { userId } });
+}
 
-  if (!settings) {
-    settings = await prisma.settings.create({
-      data: { userId: session.user.id },
-    });
-  }
-
-  return settings;
+async function ensureSettings(userId: string) {
+  await prisma.settings.createMany({ data: [{ userId }], skipDuplicates: true });
 }
 
 export async function updateSettings(input: unknown) {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = session.user.id;
+  limitUser(userId, "settingsWrite");
 
   const validated = updateSettingsSchema.parse(input);
 
+  await ensureSettings(userId);
   const settings = await prisma.settings.update({
-    where: { userId: session.user.id },
+    where: { userId },
     data: validated,
   });
 

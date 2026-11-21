@@ -19,7 +19,9 @@ export interface CreateSessionInput {
   duration: number;
   completed: boolean;
   notes?: string;
-  taskId?: string; // add this
+  taskId?: string;
+  /** Idempotency key for one timer run (see PomodoroSession.clientId). */
+  clientId?: string;
 }
 
 export interface DailyStats {

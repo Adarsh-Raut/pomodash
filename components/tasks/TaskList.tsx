@@ -4,7 +4,7 @@
 import { useState, useTransition, useCallback } from "react";
 import { Trash2 } from "lucide-react";
 import { createTask, updateTask, deleteTask } from "@/actions/tasks";
-import type { Task } from "@prisma/client";
+import type { TaskData as Task } from "@/types";
 import { cn } from "@/lib/utils";
 
 interface TaskListProps {

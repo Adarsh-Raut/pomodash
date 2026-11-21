@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getUserSettings } from "@/actions/settings";
-import { getRecentSessions, getSessionStats } from "@/actions/sessions";
+import { getRecentSessions, getTodaySessions } from "@/actions/sessions";
 import { getTasks } from "@/actions/tasks";
 import { formatDuration } from "@/lib/utils";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
@@ -16,7 +16,7 @@ async function DashboardContent() {
     getUserSettings(),
     getRecentSessions(5),
     getTasks(),
-    getSessionStats("day"),
+    getTodaySessions(),
   ]);
 
   const completed = todaySessions.filter(

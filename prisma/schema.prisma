@@ -85,6 +85,9 @@ model PomodoroSession {
   startedAt   DateTime    @default(now())
   completedAt DateTime?
   notes       String?     @db.Text
+  // Client-generated id for one timer run. Makes saves idempotent: a retry, a
+  // double-fired beacon or reset+pagehide can never record the same run twice.
+  clientId    String?     @unique
 
   user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
@@ -132,7 +135,6 @@ model Task {
   deletedAt          DateTime?
   order              Int      @default(0)
   estimatedPomodoros Int      @default(1)
-  completedPomodoros Int      @default(0)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

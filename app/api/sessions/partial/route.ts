@@ -1,61 +1,49 @@
 import { NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { z } from "zod";
+import { RateLimitError } from "@/lib/rate-limit";
+import { recordSession, SessionRejectedError } from "@/lib/sessions";
+import { ZodError } from "zod";
 
-const partialSessionSchema = z.object({
-  type: z.enum(["FOCUS", "SHORT_BREAK", "LONG_BREAK"]),
-  duration: z.number().int().positive().max(7200),
-  completed: z.literal(false),
-  taskId: z.string().optional(),
-});
-
+// Receives the sendBeacon fired on pagehide for a run that was cut short.
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const userId = session.user.id;
 
-  const rawBody = await request.text();
-  let parsedBody: unknown;
-
+  let body: unknown;
   try {
-    parsedBody = JSON.parse(rawBody);
+    body = JSON.parse(await request.text());
   } catch {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const parsed = partialSessionSchema.safeParse(parsedBody);
-
-  if (!parsed.success) {
+  // This endpoint only ever records partial runs.
+  if (typeof body !== "object" || body === null || (body as { completed?: unknown }).completed !== false) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const data = parsed.data;
-  let taskId: string | undefined;
-
-  if (data.taskId && data.type === "FOCUS") {
-    const task = await prisma.task.findFirst({
-      where: { id: data.taskId, userId: session.user.id, deletedAt: null },
-      select: { id: true },
-    });
-
-    if (!task) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  try {
+    await recordSession(userId, body);
+  } catch (e) {
+    if (e instanceof ZodError) {
+      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
-
-    taskId = task.id;
+    if (e instanceof RateLimitError) {
+      return NextResponse.json({ error: e.message }, { status: 429 });
+    }
+    if (e instanceof SessionRejectedError) {
+      const status = e.message === "Task not found" ? 404 : 422;
+      return NextResponse.json({ error: e.message }, { status });
+    }
+    throw e;
   }
 
-  await prisma.pomodoroSession.create({
-    data: {
-      userId: session.user.id,
-      type: data.type,
-      duration: data.duration,
-      completed: false,
-      taskId,
-    },
-  });
+  revalidatePath("/dashboard");
+  revalidatePath("/stats");
+  revalidateTag(`sessions-${userId}`, "max");
 
   return NextResponse.json({ ok: true });
 }
