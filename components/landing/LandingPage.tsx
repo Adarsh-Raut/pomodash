@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { SignInButton } from "./SignInButton";
+import { DevLogin } from "./DevLogin";
 
 const features = [
   {
@@ -36,6 +37,7 @@ export function LandingPage() {
       className="min-h-screen overflow-x-hidden text-white"
       style={{ background: "oklch(0.18 0.05 260)" }}
     >
+      <DevLogin />
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.06]"
         style={{

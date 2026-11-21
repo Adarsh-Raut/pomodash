@@ -1,247 +1,139 @@
-// prisma/seed.ts
+// prisma/seed.ts — LOCAL demo data only.
+//
+//   DATABASE_URL=postgresql://pomodash:pomodash@localhost:5441/pomodash npm run seed
+//
+// Creates 12 `@example.com` users with ~90 days of realistic history (gaps for
+// streaks, partial sessions, completed/archived tasks). It never touches any
+// other user and refuses to run against a non-local database.
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
-});
-
-const prisma = new PrismaClient({ adapter });
-
-function randomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+const url = process.env.DATABASE_URL ?? "";
+const host = (() => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+})();
+if (!["localhost", "127.0.0.1", "::1"].includes(host)) {
+  console.error(`❌ Refusing to seed: DATABASE_URL host "${host}" is not local.`);
+  process.exit(1);
 }
 
-function hoursAgo(hours: number) {
-  return new Date(Date.now() - hours * 60 * 60 * 1000);
-}
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
-function daysAgo(days: number, hour = 9, minute = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  d.setHours(hour, minute, 0, 0);
-  return d;
+// Deterministic PRNG so every seed run produces the same data.
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
+const rand = mulberry32(20261121);
+const int = (min: number, max: number) => Math.floor(rand() * (max - min + 1)) + min;
+const pick = <T,>(arr: T[]) => arr[int(0, arr.length - 1)];
+
+const NAMES = [
+  "Alice Chen", "Bob Martinez", "Priya Sharma", "James Wilson", "Yuki Tanaka",
+  "Sofia Rossi", "Omar Haddad", "Lena Fischer", "Mateo Silva", "Aisha Khan",
+  "Noah Berg", "Hana Kim",
+];
+const TASKS = [
+  "Build authentication", "Write unit tests", "Design database schema",
+  "Fix production bugs", "Refactor API layer", "Update documentation",
+  "Code review", "Performance work", "Plan sprint", "Read research paper",
+];
+const DAYS = 90;
+const DAY_MS = 86_400_000;
 
 async function main() {
-  console.log("🌱 Seeding database...");
+  const emails = NAMES.map((n) => `${n.split(" ")[0].toLowerCase()}@example.com`);
+  await prisma.user.deleteMany({ where: { email: { in: emails } } });
 
-  // ── Fake users ────────────────────────────────────────────────────────────
-  const fakeUsers = [
-    { name: "Alice Chen", email: "alice@example.com" },
-    { name: "Bob Martinez", email: "bob@example.com" },
-    { name: "Priya Sharma", email: "priya@example.com" },
-    { name: "James Wilson", email: "james@example.com" },
-    { name: "Yuki Tanaka", email: "yuki@example.com" },
-  ];
+  let sessionCount = 0;
 
-  const createdUsers: {
-    id: string;
-    name: string | null;
-    email: string;
-    emailVerified: Date | null;
-    image: string | null;
-    createdAt: Date;
-    updatedAt: Date;
-  }[] = [];
-
-  for (const u of fakeUsers) {
-    const user = await prisma.user.upsert({
-      where: { email: u.email },
-      update: {},
-      create: {
-        name: u.name,
-        email: u.email,
-        settings: { create: {} },
-      },
+  for (const [i, name] of NAMES.entries()) {
+    const user = await prisma.user.create({
+      data: { name, email: emails[i], settings: { create: {} } },
     });
-    createdUsers.push(user);
-    console.log(`  ✓ User: ${user.name}`);
-  }
 
-  // Also grab your real account
-  const realUsers = await prisma.user.findMany({
-    where: { email: { notIn: fakeUsers.map((u) => u.email) } },
-  });
-
-  const allUsers = [...createdUsers, ...realUsers];
-
-  // ── Tasks + Sessions per user ─────────────────────────────────────────────
-  const taskTemplates = [
-    {
-      title: "Build authentication system",
-      estimated: 6,
-      daysWorked: [6, 5, 4],
-      pomosPerDay: [3, 2, 1],
-    },
-    {
-      title: "Write unit tests",
-      estimated: 4,
-      daysWorked: [4, 3],
-      pomosPerDay: [2, 2],
-    },
-    {
-      title: "Design database schema",
-      estimated: 3,
-      daysWorked: [6, 5],
-      pomosPerDay: [2, 1],
-    },
-    {
-      title: "Fix production bugs",
-      estimated: 5,
-      daysWorked: [3, 2, 1],
-      pomosPerDay: [2, 2, 1],
-    },
-    {
-      title: "Refactor API layer",
-      estimated: 8,
-      daysWorked: [5, 4, 3, 2],
-      pomosPerDay: [2, 2, 2, 2],
-    },
-    {
-      title: "Update documentation",
-      estimated: 2,
-      daysWorked: [2],
-      pomosPerDay: [2],
-    },
-    {
-      title: "Code review and feedback",
-      estimated: 3,
-      daysWorked: [1, 0],
-      pomosPerDay: [2, 1],
-    },
-    {
-      title: "Performance optimization",
-      estimated: 6,
-      daysWorked: [4, 3, 2],
-      pomosPerDay: [2, 2, 2],
-    },
-  ];
-
-  for (const user of allUsers) {
-    // Clear old seeded data
-    await prisma.pomodoroSession.deleteMany({
-      where: { userId: user.id, startedAt: { gte: daysAgo(8) } },
-    });
-    await prisma.task.deleteMany({ where: { userId: user.id } });
-
-    // Pick 3–5 tasks per user randomly
-    const userTasks = [...taskTemplates]
-      .sort(() => Math.random() - 0.5)
-      .slice(0, randomInt(3, 5));
-
-    for (const [taskIndex, template] of userTasks.entries()) {
-      let completedPomodoros = 0;
-      const allSessionData: {
-        userId: string;
-        taskId: string;
-        type: "FOCUS" | "SHORT_BREAK";
-        duration: number;
-        completed: boolean;
-        startedAt: Date;
-        completedAt: Date;
-      }[] = [];
-
-      // Pre-calculate sessions so we know completedPomodoros
-      for (let di = 0; di < template.daysWorked.length; di++) {
-        const day = template.daysWorked[di];
-        const pomos = template.pomosPerDay[di];
-        const startHour = 9 + taskIndex * 1.5;
-
-        for (let p = 0; p < pomos; p++) {
-          const startedAt = daysAgo(day, Math.floor(startHour) + p, p * 5);
-          const focusEnd = new Date(startedAt.getTime() + 25 * 60 * 1000);
-          const breakStart = new Date(focusEnd);
-          const breakEnd = new Date(breakStart.getTime() + 5 * 60 * 1000);
-
-          allSessionData.push({
+    // Each user has their own "consistency": share of days they work.
+    const consistency = 0.45 + rand() * 0.5;
+    const tasks = await Promise.all(
+      Array.from({ length: int(4, 7) }, (_, order) =>
+        prisma.task.create({
+          data: {
             userId: user.id,
-            taskId: "", // fill after task creation
-            type: "FOCUS",
-            duration: 1500,
-            completed: true,
-            startedAt,
-            completedAt: focusEnd,
-          });
+            title: pick(TASKS) + (order > 5 ? ` ${order}` : ""),
+            estimatedPomodoros: int(2, 12),
+            order,
+            completed: rand() < 0.35,
+            deletedAt: rand() < 0.1 ? new Date() : null,
+          },
+        }),
+      ),
+    );
+    const liveTasks = tasks.filter((t) => !t.deletedAt);
 
-          allSessionData.push({
-            userId: user.id,
-            taskId: "",
-            type: "SHORT_BREAK",
-            duration: 300,
-            completed: true,
-            startedAt: breakStart,
-            completedAt: breakEnd,
-          });
-
-          completedPomodoros++;
-        }
-      }
-
-      const focusCount = allSessionData.filter(
-        (s) => s.type === "FOCUS",
-      ).length;
-
-      // Create task with accurate completedPomodoros
-      const task = await prisma.task.create({
-        data: {
-          userId: user.id,
-          title: template.title,
-          estimatedPomodoros: template.estimated,
-          completedPomodoros: focusCount,
-          completed: focusCount >= template.estimated,
-          order: taskIndex,
-        },
-      });
-
-      // Fill taskId and insert sessions
-      const sessions = allSessionData.map((s) => ({ ...s, taskId: task.id }));
-      await prisma.pomodoroSession.createMany({ data: sessions });
-
-      console.log(
-        `    📋 ${user.name} — "${task.title}" (${focusCount}/${template.estimated} pomodoros)`,
-      );
-    }
-
-    // Also seed some leaderboard sessions not tied to tasks (older activity)
-    const leaderboardSessions: {
+    const rows: {
       userId: string;
-      taskId: null;
-      type: "FOCUS";
+      taskId: string | null;
+      type: "FOCUS" | "SHORT_BREAK" | "LONG_BREAK";
       duration: number;
       completed: boolean;
       startedAt: Date;
-      completedAt: Date;
+      completedAt: Date | null;
     }[] = [];
-    for (let day = 7; day >= 1; day--) {
-      const dailyPomos = randomInt(3, 9);
-      for (let p = 0; p < dailyPomos; p++) {
-        const startedAt = daysAgo(day, 9 + p, 0);
-        const completedAt = new Date(startedAt.getTime() + 25 * 60 * 1000);
-        leaderboardSessions.push({
+
+    for (let day = DAYS; day >= 0; day--) {
+      if (rand() > consistency) continue;
+      const dayStart = Date.now() - day * DAY_MS;
+      const focusCount = int(1, 8);
+      let cursor = dayStart - int(0, 6) * 3_600_000; // spread across the day, incl. late evening
+      for (let p = 0; p < focusCount; p++) {
+        const task = rand() < 0.8 ? pick(liveTasks) : null;
+        const partial = rand() < 0.1;
+        const duration = partial ? int(120, 1400) : 1500;
+        const startedAt = new Date(cursor);
+        rows.push({
           userId: user.id,
-          taskId: null,
-          type: "FOCUS" as const,
-          duration: 1500,
-          completed: true,
+          taskId: task?.id ?? null,
+          type: "FOCUS",
+          duration,
+          completed: !partial,
           startedAt,
-          completedAt,
+          completedAt: partial ? null : new Date(cursor + duration * 1000),
         });
+        cursor += duration * 1000;
+        if (!partial) {
+          const isLong = (p + 1) % 4 === 0;
+          const breakDuration = isLong ? 900 : 300;
+          rows.push({
+            userId: user.id,
+            taskId: null,
+            type: isLong ? "LONG_BREAK" : "SHORT_BREAK",
+            duration: breakDuration,
+            completed: true,
+            startedAt: new Date(cursor),
+            completedAt: new Date(cursor + breakDuration * 1000),
+          });
+          cursor += breakDuration * 1000;
+        }
       }
     }
-    await prisma.pomodoroSession.createMany({ data: leaderboardSessions });
-
-    console.log(`  ✓ ${user.name} seeded`);
+    // Never seed into the future.
+    const past = rows.filter((r) => r.startedAt.getTime() < Date.now());
+    await prisma.pomodoroSession.createMany({ data: past });
+    sessionCount += past.length;
+    console.log(`  ✓ ${name}: ${past.length} sessions, ${tasks.length} tasks`);
   }
 
-  // ── Summary ───────────────────────────────────────────────────────────────
-  const totalSessions = await prisma.pomodoroSession.count();
-  const totalTasks = await prisma.task.count();
-  console.log(`\n✅ Done!`);
-  console.log(`   Users:    ${allUsers.length}`);
-  console.log(`   Tasks:    ${totalTasks}`);
-  console.log(`   Sessions: ${totalSessions}`);
+  console.log(`\n✅ Seeded ${NAMES.length} users, ${sessionCount} sessions`);
 }
 
 main()
