@@ -32,19 +32,18 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         this.props.fallback ?? (
-          <div className="card bg-error/10 shadow">
-            <div className="card-body items-center text-center">
-              <h2 className="card-title text-error">Something went wrong</h2>
-              <p className="text-sm text-base-content/70">
-                {this.state.error?.message ?? "An unexpected error occurred"}
-              </p>
-              <button
-                onClick={() => this.setState({ hasError: false })}
-                className="btn btn-sm btn-outline btn-error"
-              >
-                Try again
-              </button>
-            </div>
+          <div role="alert" className="rounded-2xl border border-base-300 bg-base-100 p-6 text-center">
+            <h2 className="text-base font-semibold">Something went wrong</h2>
+            <p className="mt-1 text-sm text-muted">
+              {this.state.error?.message ?? "An unexpected error occurred"}
+            </p>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="btn btn-primary mt-4 h-11 rounded-xl"
+            >
+              Try again
+            </button>
           </div>
         )
       );

@@ -24,14 +24,14 @@ export interface DayTaskData {
 }
 
 const COLORS = [
-  "#60a5fa",
-  "#34d399",
-  "#fbbf24",
-  "#f87171",
+  "#5aa9ff",
+  "#4fd1b5",
+  "#f2b84b",
+  "#ff8a7a",
   "#a78bfa",
-  "#22d3ee",
+  "#f472b6",
   "#fb923c",
-  "#e879f9",
+  "#9ca3af",
 ];
 
 interface TooltipEntry {
@@ -59,14 +59,15 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   return (
     <div
       style={{
-        background: "hsl(220 20% 14%)",
-        border: "1px solid hsl(220 20% 24%)",
+        background: "var(--color-base-100)",
+        border: "1px solid var(--color-base-300)",
+        color: "var(--color-base-content)",
         borderRadius: 12,
         padding: "12px 16px",
         minWidth: 180,
       }}
     >
-      <p style={{ color: "hsl(220 15% 55%)", fontSize: 11, marginBottom: 8 }}>
+      <p style={{ color: "var(--muted)", fontSize: 11, marginBottom: 8 }}>
         {label}
       </p>
       {payload
@@ -93,7 +94,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
             />
             <span
               style={{
-                color: "#e2e8f0",
+                color: "var(--color-base-content)",
                 fontSize: 12,
                 flex: 1,
                 maxWidth: 120,
@@ -118,17 +119,17 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
         ))}
       <div
         style={{
-          borderTop: "1px solid hsl(220 20% 24%)",
+          borderTop: "1px solid var(--color-base-300)",
           marginTop: 8,
           paddingTop: 8,
           display: "flex",
           justifyContent: "space-between",
         }}
       >
-        <span style={{ color: "hsl(220 15% 55%)", fontSize: 11 }}>Total</span>
+        <span style={{ color: "var(--muted)", fontSize: 11 }}>Total</span>
         <span
           style={{
-            color: "#fff",
+            color: "var(--color-base-content)",
             fontWeight: 700,
             fontSize: 12,
             fontFamily: "monospace",
@@ -153,8 +154,8 @@ export function TaskStackedChart({
 
   if (!hasData) {
     return (
-      <div className="h-64 flex flex-col items-center justify-center gap-2 text-base-content/50">
-        <LayoutGrid className="w-10 h-10 opacity-40" strokeWidth={1.5} />
+      <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted">
+        <LayoutGrid className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
         <span className="text-sm">{emptyMessage}</span>
       </div>
     );
@@ -192,24 +193,24 @@ export function TaskStackedChart({
           </defs>
           <CartesianGrid
             strokeDasharray="3 3"
-            stroke="hsl(220 20% 22%)"
+            stroke="var(--track)"
             vertical={false}
           />
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 11, fill: "hsl(220 15% 50%)" }}
+            tick={{ fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "hsl(220 15% 50%)" }}
+            tick={{ fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             unit="m"
           />
           <Tooltip
             content={<CustomTooltip />}
-            cursor={{ fill: "rgba(255,255,255,0.03)" }}
+            cursor={{ fill: "var(--track)", opacity: 0.4 }}
           />
           {tasks.map((task, i) => (
             <Bar
@@ -232,7 +233,7 @@ export function TaskStackedChart({
               className="w-2.5 h-2.5 rounded-sm shrink-0"
               style={{ background: COLORS[i % COLORS.length] }}
             />
-            <span className="text-xs text-base-content/70 truncate max-w-[140px]">
+            <span className="max-w-[140px] truncate text-xs text-muted">
               {task.title}
             </span>
           </div>

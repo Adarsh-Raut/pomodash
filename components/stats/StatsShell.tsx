@@ -5,14 +5,7 @@ import dynamic from "next/dynamic";
 import { formatDuration } from "@/lib/utils";
 import { getStatsSnapshot, type ChartData } from "@/actions/sessions";
 import type { StatsPeriod } from "@/lib/stats";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Timer,
-  TrendingUp,
-  Flame,
-  CheckSquare,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const TaskStackedChart = dynamic(
   () =>
@@ -28,14 +21,14 @@ const TaskStackedChart = dynamic(
 );
 
 const COLORS = [
-  "#60a5fa",
-  "#34d399",
-  "#fbbf24",
-  "#f87171",
+  "#5aa9ff",
+  "#4fd1b5",
+  "#f2b84b",
+  "#ff8a7a",
   "#a78bfa",
-  "#22d3ee",
+  "#f472b6",
   "#fb923c",
-  "#e879f9",
+  "#9ca3af",
 ];
 
 const PERIOD_OPTIONS: { value: StatsPeriod; label: string }[] = [
@@ -116,191 +109,139 @@ export function StatsShell({ initialSnapshot }: StatsShellProps) {
     0,
   );
 
-  return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-bold">Statistics</h1>
-        <p className="text-base-content/70 text-sm mt-1">
-          Your focus patterns, visualized.
-        </p>
-      </div>
+  const tiles = [
+    { label: cards.label, value: formatDuration(cards.totalFocusTime), sub: `${cards.completedSessions} sessions`, accent: true },
+    { label: "Partial focus", value: formatDuration(cards.partialFocusTime), sub: "incomplete sessions" },
+    { label: "Streak", value: `${cards.currentStreak}d`, sub: `Best ${cards.longestStreak}d` },
+    { label: "Tasks", value: cards.tasksTracked.toString(), sub: `${cards.tasksCompleted} completed` },
+  ];
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: cards.label,
-            value: formatDuration(cards.totalFocusTime),
-            sub: `${cards.completedSessions} sessions`,
-            color: "#60a5fa",
-            icon: <Timer className="w-5 h-5" style={{ color: "#60a5fa" }} />,
-          },
-          {
-            label: "Partial Focus",
-            value: formatDuration(cards.partialFocusTime),
-            sub: "incomplete sessions",
-            color: "#34d399",
-            icon: (
-              <TrendingUp className="w-5 h-5" style={{ color: "#34d399" }} />
-            ),
-          },
-          {
-            label: "Streak",
-            value: `${cards.currentStreak}d`,
-            sub: `Best: ${cards.longestStreak}d`,
-            color: "#fbbf24",
-            icon: <Flame className="w-5 h-5" style={{ color: "#fbbf24" }} />,
-          },
-          {
-            label: "Tasks",
-            value: cards.tasksTracked.toString(),
-            sub: `${cards.tasksCompleted} completed`,
-            color: "#a78bfa",
-            icon: (
-              <CheckSquare className="w-5 h-5" style={{ color: "#a78bfa" }} />
-            ),
-          },
-        ].map(({ label, value, sub, color, icon }) => (
-          <div key={label} className="card bg-base-100 shadow">
-            <div className="card-body p-5 gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-base-content/70 font-medium uppercase tracking-wider">
-                  {label}
-                </span>
-                <span className="text-xl">{icon}</span>
-              </div>
-              <div className="text-3xl font-black" style={{ color }}>
-                {value}
-              </div>
-              <div className="text-xs text-base-content/70">{sub}</div>
-            </div>
+  return (
+    <div className="space-y-6">
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {tiles.map(({ label, value, sub, accent }) => (
+          <div key={label} className="rounded-2xl border border-base-300 bg-base-100 p-5">
+            <dt className="text-xs font-medium text-muted">{label}</dt>
+            <dd className={`m-0 mt-2 text-3xl font-semibold tracking-tight ${accent ? "text-signal-text" : ""}`}>
+              {value}
+            </dd>
+            <dd className="m-0 mt-1 text-xs text-muted">{sub}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      {/* Chart card */}
-      <div className="card bg-base-100 shadow">
-        <div className="card-body p-6 gap-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="font-bold">Focus Time by Task</h2>
-              <p className="text-xs text-base-content/70 mt-0.5">
-                {label} · {formatDuration(totalMins * 60)} total
-              </p>
-            </div>
-
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex rounded-lg border border-base-300 overflow-hidden">
-                {PERIOD_OPTIONS.map(({ value, label: pLabel }) => (
-                  <button
-                    key={value}
-                    onClick={() => handlePeriodChange(value)}
-                    className={`px-4 py-1.5 text-sm font-medium transition-colors ${
-                      period === value
-                        ? "bg-primary text-primary-content"
-                        : "text-base-content/70 hover:text-base-content hover:bg-base-200"
-                    }`}
-                  >
-                    {pLabel}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center rounded-lg border border-base-300 overflow-hidden">
-                <button
-                  onClick={() => handleOffsetChange(offset + 1)}
-                  className="px-3 py-1.5 text-base-content/70 hover:text-base-content hover:bg-base-200 transition-colors border-r border-base-300"
-                  aria-label="Previous period"
-                >
-                  <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
-                </button>
-                <span className="px-4 py-1.5 text-sm font-medium min-w-[140px] text-center">
-                  {label}
-                </span>
-                <button
-                  onClick={() => handleOffsetChange(Math.max(0, offset - 1))}
-                  disabled={offset === 0}
-                  className="px-3 py-1.5 text-base-content/70 hover:text-base-content hover:bg-base-200 transition-colors border-l border-base-300 disabled:opacity-30 disabled:cursor-not-allowed"
-                  aria-label="Next period"
-                >
-                  <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
-                </button>
-              </div>
-            </div>
+      <section aria-labelledby="chart-heading" className="rounded-2xl border border-base-300 bg-base-100 p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 id="chart-heading" className="text-sm font-semibold">
+              Focus time by task
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              {label} · {formatDuration(totalMins * 60)} total
+            </p>
           </div>
 
-          <div className="relative min-h-[280px]">
-            {isPending && hasFetched ? (
-              <div className="h-72 flex items-center justify-center">
-                <span className="loading loading-spinner loading-md text-primary" />
-              </div>
-            ) : (
-              <TaskStackedChart
-                data={chartData.data}
-                tasks={tasks}
-                emptyMessage={`No focus sessions in ${label.toLowerCase()}.`}
-              />
-            )}
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <div role="group" aria-label="Period" className="flex overflow-hidden rounded-xl border border-base-300">
+              {PERIOD_OPTIONS.map(({ value, label: pLabel }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => handlePeriodChange(value)}
+                  aria-pressed={period === value}
+                  className={`min-h-11 flex-1 px-4 text-sm font-medium transition-colors sm:flex-none ${
+                    period === value
+                      ? "bg-neutral text-neutral-content"
+                      : "text-muted hover:bg-base-200 hover:text-base-content"
+                  }`}
+                >
+                  {pLabel}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center overflow-hidden rounded-xl border border-base-300">
+              <button
+                type="button"
+                onClick={() => handleOffsetChange(offset + 1)}
+                className="inline-flex h-11 w-11 items-center justify-center border-r border-base-300 text-muted transition-colors hover:bg-base-200 hover:text-base-content"
+                aria-label="Previous period"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+              <span className="min-w-[140px] flex-1 px-4 text-center text-sm font-medium" aria-live="polite">
+                {label}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleOffsetChange(Math.max(0, offset - 1))}
+                disabled={offset === 0}
+                className="inline-flex h-11 w-11 items-center justify-center border-l border-base-300 text-muted transition-colors hover:bg-base-200 hover:text-base-content disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Next period"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Task breakdown table */}
+        <div className="relative mt-5 min-h-[280px]">
+          {isPending && hasFetched ? (
+            <div className="flex h-72 items-center justify-center" role="status" aria-label="Loading">
+              <span className="loading loading-spinner loading-md text-primary" />
+            </div>
+          ) : (
+            <TaskStackedChart
+              data={chartData.data}
+              tasks={tasks}
+              emptyMessage={`No focus sessions in ${label.toLowerCase()}.`}
+            />
+          )}
+        </div>
+      </section>
+
       {taskStats.length > 0 && (
-        <div className="card bg-base-100 shadow overflow-hidden">
-          <div className="card-body p-5 pb-0">
-            <h2 className="font-bold">Task Breakdown</h2>
-          </div>
-          <div className="overflow-x-auto mt-4">
-            <table className="table">
+        <section aria-labelledby="breakdown-heading" className="overflow-hidden rounded-2xl border border-base-300 bg-base-100">
+          <h2 id="breakdown-heading" className="px-6 pt-5 text-sm font-semibold">
+            Task breakdown
+          </h2>
+          <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Task breakdown table">
+            <table className="table w-full">
               <thead>
-                <tr className="text-xs uppercase text-base-content/50 tracking-wider">
-                  <th>Task</th>
-                  <th className="text-center">Pomodoros</th>
-                  <th className="text-center">Sessions</th>
-                  <th className="text-right">Focus Time</th>
-                  <th className="text-right">Status</th>
+                <tr className="border-base-300 text-xs text-muted">
+                  <th scope="col">Task</th>
+                  <th scope="col" className="text-center">Pomodoros</th>
+                  <th scope="col" className="text-center">Sessions</th>
+                  <th scope="col" className="text-right">Focus time</th>
+                  <th scope="col" className="text-right">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {[...taskStats]
                   .sort((a, b) => b.totalFocusTime - a.totalFocusTime)
                   .map((task, i) => {
-                    const pct = Math.round(
-                      (task.completedPomodoros / task.estimatedPomodoros) * 100,
-                    );
+                    const pct = Math.round((task.completedPomodoros / task.estimatedPomodoros) * 100);
                     return (
-                      <tr
-                        key={task.id}
-                        className={task.isArchived ? "opacity-75" : undefined}
-                      >
+                      <tr key={task.id} className="border-base-300">
                         <td>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="w-2 h-2 rounded-full shrink-0"
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full"
                               style={{ background: COLORS[i % COLORS.length] }}
                             />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="font-medium text-sm truncate max-w-[180px]">
-                                  {task.title}
-                                  {task.isPartialOnly ? " (partial)" : ""}
-                                </p>
-                                {task.isArchived && (
-                                  <span className="badge badge-sm badge-outline border-base-content/20 text-base-content/60">
-                                    Archived
-                                  </span>
-                                )}
-                              </div>
-                              <div className="w-20 bg-base-300 rounded-full h-1 mt-1">
+                            <div className="min-w-0">
+                              <p className="max-w-[200px] truncate text-sm font-medium">
+                                {task.title}
+                                {task.isPartialOnly ? " (partial)" : ""}
+                                {task.isArchived && <span className="ml-2 text-xs font-normal text-muted">Archived</span>}
+                              </p>
+                              <div className="mt-1 h-1 w-20 rounded-full bg-track" aria-hidden="true">
                                 <div
                                   className="h-full rounded-full"
                                   style={{
                                     width: `${Math.min(100, pct)}%`,
-                                    background:
-                                      pct >= 100
-                                        ? "#34d399"
-                                        : COLORS[i % COLORS.length],
+                                    background: pct >= 100 ? "var(--color-success)" : COLORS[i % COLORS.length],
                                   }}
                                 />
                               </div>
@@ -310,25 +251,17 @@ export function StatsShell({ initialSnapshot }: StatsShellProps) {
                         <td className="text-center text-sm tabular-nums">
                           {task.completedPomodoros}/{task.estimatedPomodoros}
                         </td>
-                        <td className="text-center text-sm tabular-nums">
-                          {task.sessionCount}
-                        </td>
-                        <td className="text-right font-mono text-sm tabular-nums text-blue-400">
+                        <td className="text-center text-sm tabular-nums">{task.sessionCount}</td>
+                        <td className="text-right font-mono text-sm tabular-nums text-signal-text">
                           {formatDuration(task.totalFocusTime)}
                         </td>
-                        <td className="text-right">
+                        <td className="text-right text-xs font-medium">
                           {task.completed ? (
-                            <span className="badge badge-success badge-sm">
-                              Done
-                            </span>
+                            <span className="text-success">Done</span>
                           ) : pct >= 100 ? (
-                            <span className="badge badge-warning badge-sm">
-                              Review
-                            </span>
+                            <span className="text-warning">Review</span>
                           ) : (
-                            <span className="badge badge-ghost badge-sm">
-                              Active
-                            </span>
+                            <span className="text-muted">Active</span>
                           )}
                         </td>
                       </tr>
@@ -337,7 +270,7 @@ export function StatsShell({ initialSnapshot }: StatsShellProps) {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
