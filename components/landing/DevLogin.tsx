@@ -38,6 +38,7 @@ export function DevLogin() {
       </select>
       <button
         type="button"
+        aria-label="Dev sign in"
         className="btn btn-sm btn-warning"
         onClick={() =>
           signIn("dev-login", { email, callbackUrl: "/dashboard" })
