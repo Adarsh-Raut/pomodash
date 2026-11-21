@@ -22,13 +22,14 @@ export function DevLogin() {
   }
 
   return (
-    <div className="fixed bottom-2 right-2 z-50 flex items-center gap-2 rounded-xl border border-dashed border-yellow-500/60 bg-black/70 p-3 text-sm text-gray-200">
+    <div className="fixed bottom-2 right-2 z-50 flex items-center gap-2 rounded-xl border border-dashed border-warning bg-base-100 p-3 text-sm text-base-content">
       <label htmlFor="dev-login-user">Dev login</label>
       <select
         id="dev-login-user"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="select select-sm"
+        className="select h-11"
+        aria-label="Dev user"
       >
         {SEED_EMAILS.map((v) => (
           <option key={v} value={v}>
@@ -39,7 +40,7 @@ export function DevLogin() {
       <button
         type="button"
         aria-label="Dev sign in"
-        className="btn btn-sm btn-warning"
+        className="btn btn-warning h-11"
         onClick={() =>
           signIn("dev-login", { email, callbackUrl: "/dashboard" })
         }

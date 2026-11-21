@@ -17,7 +17,11 @@ export function SignInButton({
 
   async function handleClick() {
     setLoading(true);
-    await signIn("google", { callbackUrl: "/dashboard" });
+    try {
+      await signIn("google", { callbackUrl: "/dashboard" });
+    } catch {
+      setLoading(false);
+    }
   }
 
   return (
@@ -28,7 +32,7 @@ export function SignInButton({
       className={className}
       {...props}
     >
-      {loading ? "Signing in..." : children}
+      {loading ? "Signing in…" : children}
     </button>
   );
 }
