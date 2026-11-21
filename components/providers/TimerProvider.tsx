@@ -13,6 +13,7 @@ import {
 import { createSession } from "@/actions/sessions";
 import type { TimerMode, TimerState } from "@/types";
 import type { UserSettings } from "@/types";
+import { MIN_PARTIAL_SESSION_SECONDS } from "@/lib/timer-constants";
 
 interface TimerContextValue {
   state: TimerState;
@@ -47,7 +48,6 @@ const TimerStateContext = createContext<TimerState | null>(null);
 const TimerSettingsContext = createContext<UserSettings | null>(null);
 const ActiveTaskContext = createContext<ActiveTaskContextValue | null>(null);
 const TimerActionsContext = createContext<TimerActionsContextValue | null>(null);
-const MIN_PARTIAL_SESSION_SECONDS = 60;
 const KEEP_ALIVE_FREQUENCY_HZ = 55;
 const KEEP_ALIVE_GAIN = 0.01;
 
@@ -82,6 +82,13 @@ export function useActiveTask() {
     throw new Error("useActiveTask must be used within TimerProvider");
   }
   return ctx;
+}
+
+function newRunId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function modeToSeconds(mode: TimerMode, settings: UserSettings): number {
@@ -131,8 +138,16 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const completingRef = useRef(false);
   const partialPersistedRef = useRef(false);
+  // One id per timer run (start -> complete/reset). Sent with every save so the
+  // server records a run at most once, however many save paths fire.
+  const runIdRef = useRef<string | null>(null);
+  const stateRef = useRef<TimerState>(state);
+  const handleCompleteRef = useRef<() => Promise<void>>(async () => {});
 
   // Keep refs in sync
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   useEffect(() => {
     activeTaskIdRef.current = activeTaskId;
   }, [activeTaskId]);
@@ -258,14 +273,19 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   }, [stopInterval, stopKeepAlive]);
 
   const saveSession = useCallback(
-    async (mode: TimerMode, completed: boolean, duration: number) => {
-      if (duration < 10) return false;
+    async (
+      mode: TimerMode,
+      completed: boolean,
+      duration: number,
+      clientId: string | null,
+    ) => {
       try {
         await createSession({
           type: modeToSessionType(mode),
           duration,
           completed,
           taskId: activeTaskIdRef.current ?? undefined,
+          clientId: clientId ?? undefined,
         });
         return true;
       } catch (e) {
@@ -283,32 +303,39 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     return Math.floor(elapsedRef.current + activeRunSeconds);
   }, []);
 
-  const persistPartialSession = useCallback(() => {
-    if (partialPersistedRef.current) return;
+  // The one place a cut-short run is saved (reset, skip, mode switch, tab
+  // close). `partialPersistedRef` + the run id make repeat calls harmless.
+  const persistPartial = useCallback(
+    (via: "action" | "beacon") => {
+      if (partialPersistedRef.current) return;
+      const { mode, status } = stateRef.current;
+      if (status !== "running" && status !== "paused") return;
 
-    const mode = state.mode;
-    const completed = false;
-    const duration = getElapsedSeconds();
-
-    if (state.status !== "running" || duration <= MIN_PARTIAL_SESSION_SECONDS) {
-      return;
-    }
-
-    const payload = JSON.stringify({
-      type: modeToSessionType(mode),
-      duration,
-      completed,
-      taskId: activeTaskIdRef.current ?? undefined,
-    });
-
-    if (navigator.sendBeacon) {
+      const duration = getElapsedSeconds();
+      if (duration < MIN_PARTIAL_SESSION_SECONDS) return;
       partialPersistedRef.current = true;
-      navigator.sendBeacon("/api/sessions/partial", payload);
-    }
-  }, [getElapsedSeconds, state.mode, state.status]);
+
+      const clientId = runIdRef.current;
+      if (via === "beacon") {
+        const payload = JSON.stringify({
+          type: modeToSessionType(mode),
+          duration,
+          completed: false,
+          taskId: activeTaskIdRef.current ?? undefined,
+          clientId: clientId ?? undefined,
+        });
+        if (navigator.sendBeacon?.("/api/sessions/partial", payload)) return;
+        partialPersistedRef.current = false;
+        return;
+      }
+      void saveSession(mode, false, duration, clientId);
+    },
+    [getElapsedSeconds, saveSession],
+  );
 
   const resetProgressRefs = useCallback(() => {
     partialPersistedRef.current = false;
+    runIdRef.current = null;
     elapsedRef.current = 0;
     runStartTimeRef.current = null;
     targetEndTimeRef.current = null;
@@ -317,6 +344,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   // Auto-start helper — derives remaining time from the wall clock
   const startInterval = useCallback((durationSeconds: number) => {
     clearTimer();
+    if (!runIdRef.current) runIdRef.current = newRunId();
     runStartTimeRef.current = Date.now();
     targetEndTimeRef.current = Date.now() + durationSeconds * 1000;
     startKeepAlive();
@@ -334,12 +362,16 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         }
         return { ...prev, timeRemaining: nextTimeRemaining };
       });
+
+      // Completion is driven by the tick, not by an effect watching state.
+      if (nextTimeRemaining === 0) void handleCompleteRef.current();
     }, 250);
   }, [clearTimer, startKeepAlive]);
 
   const handleComplete = useCallback(
-    async (mode: TimerMode, completedPomodoros: number) => {
+    async () => {
       if (completingRef.current) return;
+      const { mode, completedPomodoros } = stateRef.current;
       completingRef.current = true;
       // Stop ticking but leave the keep-alive running so the AudioContext stays
       // audible (and unsuspended) while the session is saved and the bell plays.
@@ -351,7 +383,13 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       }
 
       const duration = modeToSeconds(mode, s);
-      const saved = await saveSession(mode, true, duration);
+      const runId = runIdRef.current;
+      // Retrying is safe: the run id makes the save idempotent on the server.
+      let saved = await saveSession(mode, true, duration, runId);
+      for (let attempt = 1; !saved && attempt <= 2; attempt++) {
+        await new Promise((r) => setTimeout(r, attempt * 1000));
+        saved = await saveSession(mode, true, duration, runId);
+      }
       if (!saved) {
         // Do not advance to the next timer as though this session was recorded.
         // Keeping the completed timer visible makes a failed write recoverable
@@ -409,34 +447,19 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     [playBell, resetProgressRefs, saveSession, startInterval, stopInterval],
   );
 
-  // Watch for timer hitting 0
   useEffect(() => {
-    if (
-      state.timeRemaining === 0 &&
-      state.status === "running" &&
-      !completingRef.current
-    ) {
-      handleComplete(state.mode, state.completedPomodoros);
-    }
-  }, [
-    state.timeRemaining,
-    state.status,
-    state.mode,
-    state.completedPomodoros,
-    handleComplete,
-  ]);
+    handleCompleteRef.current = handleComplete;
+  }, [handleComplete]);
 
   // Cleanup on unmount
   useEffect(() => () => clearTimer(), [clearTimer]);
 
   useEffect(() => {
-    const handlePageHide = () => {
-      persistPartialSession();
-    };
+    const handlePageHide = () => persistPartial("beacon");
 
     window.addEventListener("pagehide", handlePageHide);
     return () => window.removeEventListener("pagehide", handlePageHide);
-  }, [persistPartialSession]);
+  }, [persistPartial]);
 
   // Safety net: if Chrome suspended the AudioContext while the tab was hidden,
   // resume it the moment the tab becomes visible again.
@@ -454,11 +477,16 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const start = useCallback(() => {
+    // A finished run whose save failed: retry the save instead of starting over.
+    if (stateRef.current.status === "completed") {
+      void handleCompleteRef.current();
+      return;
+    }
     void ensureAudio();
     resetProgressRefs();
     setState((prev) => ({ ...prev, status: "running" }));
-    startInterval(state.timeRemaining);
-  }, [ensureAudio, resetProgressRefs, startInterval, state.timeRemaining]);
+    startInterval(stateRef.current.timeRemaining);
+  }, [ensureAudio, resetProgressRefs, startInterval]);
 
   const pause = useCallback(() => {
     clearTimer();
@@ -472,42 +500,42 @@ export function TimerProvider({ children }: { children: ReactNode }) {
 
   const resume = useCallback(() => {
     setState((prev) => ({ ...prev, status: "running" }));
-    startInterval(state.timeRemaining);
-  }, [startInterval, state.timeRemaining]);
+    startInterval(stateRef.current.timeRemaining);
+  }, [startInterval]);
 
   const reset = useCallback(() => {
     clearTimer();
-    const elapsed = getElapsedSeconds();
+    persistPartial("action");
     const s = settingsRef.current;
-    if (elapsed > MIN_PARTIAL_SESSION_SECONDS && s) {
-      saveSession(state.mode, false, elapsed);
-    }
+    const mode = stateRef.current.mode;
     resetProgressRefs();
     setState((prev) => ({
       ...prev,
       status: "idle",
-      timeRemaining: s ? modeToSeconds(prev.mode, s) : prev.timeRemaining,
+      timeRemaining: s ? modeToSeconds(mode, s) : prev.timeRemaining,
     }));
-  }, [clearTimer, getElapsedSeconds, resetProgressRefs, saveSession, state.mode]);
+  }, [clearTimer, persistPartial, resetProgressRefs]);
 
   const skip = useCallback(() => {
     clearTimer();
     const s = settingsRef.current;
     if (!s) return;
+    persistPartial("action");
     resetProgressRefs();
     const nextMode: TimerMode =
-      state.mode === "focus" ? "short_break" : "focus";
+      stateRef.current.mode === "focus" ? "short_break" : "focus";
     setState((prev) => ({
       ...prev,
       mode: nextMode,
       status: "idle",
       timeRemaining: modeToSeconds(nextMode, s),
     }));
-  }, [clearTimer, resetProgressRefs, state.mode]);
+  }, [clearTimer, persistPartial, resetProgressRefs]);
 
   const setMode = useCallback(
     (mode: TimerMode) => {
       clearTimer();
+      persistPartial("action");
       const s = settingsRef.current;
       resetProgressRefs();
       setState((prev) => ({
@@ -517,7 +545,7 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         timeRemaining: s ? modeToSeconds(mode, s) : prev.timeRemaining,
       }));
     },
-    [clearTimer, resetProgressRefs],
+    [clearTimer, persistPartial, resetProgressRefs],
   );
 
   const activeTaskValue = useMemo(
