@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Menu, Moon, Settings, Sun, LogOut, X } from "lucide-react";
 
 interface NavbarProps {
@@ -23,18 +23,25 @@ const navLinks = [
   { href: "/settings", label: "Settings" },
 ];
 
+function readTheme(): "light" | "dark" {
+  return document.documentElement.getAttribute("data-theme") === "light"
+    ? "light"
+    : "dark";
+}
+
+function subscribeTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => observer.disconnect();
+}
+
 export function Navbar({ user }: NavbarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
-
-  useEffect(() => {
-    const current =
-      document.documentElement.getAttribute("data-theme") === "light"
-        ? "light"
-        : "dark";
-    setTheme(current);
-  }, []);
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => null);
 
   const toggleTheme = () => {
     const current =
@@ -44,7 +51,6 @@ export function Navbar({ user }: NavbarProps) {
     const next = current === "light" ? "dark" : "light";
     localStorage.setItem("theme", next);
     document.documentElement.setAttribute("data-theme", next);
-    setTheme(next);
   };
 
   return (
