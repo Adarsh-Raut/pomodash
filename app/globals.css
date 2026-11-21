@@ -1,44 +1,134 @@
 @import "tailwindcss";
 @source "../components";
 
-@plugin "daisyui";
-
-html {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
+@plugin "daisyui" {
+  themes: false;
 }
 
-body {
-  font-family:
-    "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Helvetica Neue", sans-serif;
-}
+/* ------------------------------------------------------------------
+   Pomodash design tokens
+   dark  = "Navy"  (default)  — slate navy with light-blue accents
+   light = "Sky"              — white with the same blues
+   Brand = page + panel surfaces, one blue signal. Small text uses the
+   *-text variants so it clears WCAG AA.
+   ------------------------------------------------------------------ */
 
 @plugin "daisyui/theme" {
   name: "light";
-  default: true;
+  default: false;
   color-scheme: light;
-  --color-primary: oklch(0.546 0.245 262.881);
-  --color-primary-content: oklch(1 0 0);
-  --color-secondary: oklch(0.723 0.191 149.579);
-  --color-secondary-content: oklch(1 0 0);
-  --color-accent: oklch(0.769 0.188 70.08);
-  --color-base-100: oklch(1 0 0);
-  --color-base-200: oklch(0.961 0 0);
-  --color-base-300: oklch(0.922 0 0);
-  --color-base-content: oklch(0.21 0.006 285.885);
+  --color-primary: #2f6fed;
+  --color-primary-content: #ffffff;
+  --color-secondary: #1f8a70;
+  --color-secondary-content: #ffffff;
+  --color-accent: #6b5bd6;
+  --color-accent-content: #ffffff;
+  --color-neutral: #eaf2ff;
+  --color-neutral-content: #1d5fd6;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f8ff;
+  --color-base-300: #e1eaf7;
+  --color-base-content: #0f1b2d;
+  --color-info: #1d5fd6;
+  --color-success: #17794f;
+  --color-warning: #9a5b00;
+  --color-error: #c0352b;
+  --radius-box: 1rem;
+  --radius-field: 0.75rem;
+  --radius-selector: 0.5rem;
+  --page: #ffffff;
+  --side: #f4f8ff;
+  --signal: #3b8bff;
+  --signal-text: #1d5fd6;
+  --track: #dceaff;
+  --muted: #4b5d78;
 }
 
 @plugin "daisyui/theme" {
   name: "dark";
+  default: true;
+  prefersdark: true;
   color-scheme: dark;
-  --color-primary: oklch(0.546 0.245 262.881);
-  --color-primary-content: oklch(1 0 0);
-  --color-secondary: oklch(0.723 0.191 149.579);
-  --color-secondary-content: oklch(1 0 0);
-  --color-accent: oklch(0.769 0.188 70.08);
-  --color-base-100: oklch(0.22 0.04 260);
-  --color-base-200: oklch(0.26 0.04 260);
-  --color-base-300: oklch(0.30 0.04 260);
-  --color-base-content: oklch(0.93 0.01 260);
+  --color-primary: #4c9bff;
+  --color-primary-content: #0b1626;
+  --color-secondary: #6fd3b8;
+  --color-secondary-content: #0b1626;
+  --color-accent: #a9b8ff;
+  --color-accent-content: #0b1626;
+  --color-neutral: #1c3358;
+  --color-neutral-content: #8cc3ff;
+  --color-base-100: #16233a;
+  --color-base-200: #111c2e;
+  --color-base-300: #243452;
+  --color-base-content: #eef3fb;
+  --color-info: #8cc3ff;
+  --color-success: #6fd3a0;
+  --color-warning: #f3c673;
+  --color-error: #ff8a80;
+  --radius-box: 1rem;
+  --radius-field: 0.75rem;
+  --radius-selector: 0.5rem;
+  --page: #111c2e;
+  --side: #0d1626;
+  --signal: #5aa9ff;
+  --signal-text: #8cc3ff;
+  --track: #223756;
+  --muted: #9db0cc;
+}
+
+@theme inline {
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-page: var(--page);
+  --color-side: var(--side);
+  --color-signal: var(--signal);
+  --color-signal-text: var(--signal-text);
+  --color-track: var(--track);
+  --color-muted: var(--muted);
+}
+
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  background: var(--page);
+}
+
+body {
+  background: var(--page);
+  color: var(--color-base-content);
+}
+
+/* Keyboard focus: one consistent ring everywhere */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--signal-text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Charts follow the theme */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
+}
+
+/* Hero ring draws in once on load; content is fully visible without it */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
+.hero-ring {
+  animation: ring-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
