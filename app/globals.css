@@ -36,6 +36,11 @@
   --radius-box: 1rem;
   --radius-field: 0.75rem;
   --radius-selector: 0.5rem;
+  --heat-0: #e8f0fc;
+  --heat-1: #c7dbf8;
+  --heat-2: #8fb8f2;
+  --heat-3: #4c8ceb;
+  --heat-4: #1f5fd0;
   --page: #ffffff;
   --side: #f4f8ff;
   --signal: #3b8bff;
@@ -68,6 +73,11 @@
   --radius-box: 1rem;
   --radius-field: 0.75rem;
   --radius-selector: 0.5rem;
+  --heat-0: #1f3252;
+  --heat-1: #2b4a78;
+  --heat-2: #3a6aae;
+  --heat-3: #4c9bff;
+  --heat-4: #8cc3ff;
   --page: #111c2e;
   --side: #0d1626;
   --signal: #5aa9ff;
