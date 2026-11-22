@@ -118,11 +118,6 @@ body {
   }
 }
 
-/* Charts follow the theme */
-.recharts-cartesian-axis-tick-value {
-  fill: var(--muted);
-}
-
 /* Hero ring draws in once on load; content is fully visible without it */
 @keyframes ring-draw {
   from {

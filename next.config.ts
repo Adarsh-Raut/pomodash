@@ -3,9 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // The dev-only badge sat on top of the sidebar's "Sign out" button.
   devIndicators: false,
-  experimental: {
-    optimizePackageImports: ["recharts"],
-  },
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 7,
