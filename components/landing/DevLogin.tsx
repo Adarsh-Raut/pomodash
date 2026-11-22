@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 
-const SEED_EMAILS = ["alice", "bob", "priya", "james", "yuki"].map(
+const SEED_EMAILS = [
+  "alice", "bob", "priya", "james", "yuki", "sofia",
+  "omar", "lena", "mateo", "aisha", "noah", "hana",
+].map(
   (n) => `${n}@example.com`,
 );
 

@@ -9,7 +9,8 @@ const DB = process.env.DATABASE_URL ?? "postgresql://pomodash:pomodash@localhost
 if (!["localhost", "127.0.0.1"].includes(new URL(DB).hostname)) {
   throw new Error("Refusing to run e2e against a non-local database");
 }
-const EMAIL = "alice@example.com";
+// A dedicated user, so these tests never disturb the demo data on `alice`.
+const EMAIL = "noah@example.com";
 
 const db = new pg.Client({ connectionString: DB });
 await db.connect();
