@@ -3,6 +3,8 @@ import { Logo, LogoMark } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SignInButton } from "./SignInButton";
 import { DevLogin } from "./DevLogin";
+import { LiveRing } from "./LiveRing";
+import { Reveal } from "./Reveal";
 
 const FEATURES = [
   {
@@ -45,8 +47,6 @@ const WEEK = [
 
 /** A static, honest preview of the real timer screen. Sample data. */
 function HeroPreview() {
-  const R = 90;
-  const C = 2 * Math.PI * R;
   return (
     <figure className="m-0">
       <div
@@ -70,27 +70,7 @@ function HeroPreview() {
               <span className="h-1.5 w-1.5 rounded-full bg-signal" />
               Write the project brief
             </p>
-            <div className="relative h-48 w-48">
-              <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90">
-                <circle cx="100" cy="100" r={R} fill="none" strokeWidth="9" className="stroke-track" />
-                <circle
-                  cx="100"
-                  cy="100"
-                  r={R}
-                  fill="none"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  className="hero-ring stroke-signal"
-                  strokeDasharray={C}
-                  strokeDashoffset={C * (1 - 0.621)}
-                  style={{ ["--ring-from" as string]: `${C}` }}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-4xl font-semibold tabular-nums tracking-tight">15:32</span>
-                <span className="text-xs text-muted">focusing</span>
-              </div>
-            </div>
+            <LiveRing />
             <span className="rounded-xl bg-primary px-10 py-3 text-sm font-semibold text-primary-content">Pause</span>
           </div>
           <div className="hidden flex-col gap-5 border-l border-base-300 p-4 sm:flex">
@@ -98,7 +78,7 @@ function HeroPreview() {
               <p className="mb-2 text-xs font-semibold">Up next</p>
               {["Write the project brief", "Review pull requests", "Plan next week"].map((t, i) => (
                 <div key={t} className={`flex items-center gap-2 border-t border-base-300 py-2.5 text-xs ${i === 0 ? "-mx-2 rounded-md border-t-0 bg-neutral px-2" : ""}`}>
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full border ${i === 0 ? "border-signal bg-signal" : "border-muted"}`} />
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full border ${i === 0 ? "border-signal bg-signal animate-pulse" : "border-muted"}`} />
                   <span className="min-w-0 flex-1 truncate">{t}</span>
                   <span className="font-mono text-muted">{[2, 0, 0][i]}/{[4, 3, 2][i]}</span>
                 </div>
@@ -109,7 +89,7 @@ function HeroPreview() {
               <div className="flex h-16 items-end gap-1.5">
                 {WEEK.map((w, i) => (
                   <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                    <div className={`w-full rounded-sm ${i === 6 ? "bg-signal" : "bg-base-300"}`} style={{ height: `${(w.n / 8) * 100}%` }} />
+                    <div className={`bar-grow w-full rounded-sm ${i === 6 ? "bg-signal" : "bg-base-300"}`} style={{ height: `${(w.n / 8) * 100}%`, animationDelay: `${0.7 + i * 0.07}s` }} />
                     <span className="text-[9px] text-muted">{w.d}</span>
                   </div>
                 ))}
@@ -148,37 +128,41 @@ export function LandingPage() {
         {/* Hero */}
         <section className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pb-20 pt-12 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-20">
           <div>
-            <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
+            <h1 className="rise text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
               Focus in 25-minute blocks. Know where your time went.
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+            <p className="rise mt-6 max-w-xl text-lg leading-relaxed text-muted" style={{ animationDelay: "0.12s" }}>
               Pomodash is a Pomodoro timer with tasks, weekly stats and streaks that follow your time zone. Calm, quick and out of your way.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25">
+            <div className="rise mt-8 flex flex-wrap items-center gap-4" style={{ animationDelay: "0.24s" }}>
+              <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5">
                 Continue with Google
               </SignInButton>
               <a href="#how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-signal-text underline underline-offset-4 hover:no-underline">
                 See how it works
               </a>
             </div>
-            <p className="mt-4 text-sm text-muted">Sign in with your Google account. Nothing to install.</p>
+            <p className="rise mt-4 text-sm text-muted" style={{ animationDelay: "0.32s" }}>Sign in with your Google account. Nothing to install.</p>
           </div>
-          <HeroPreview />
+          <div className="rise" style={{ animationDelay: "0.2s" }}>
+            <HeroPreview />
+          </div>
         </section>
 
         {/* Features: a ruled list, not a card grid */}
         <section id="features" aria-labelledby="features-heading" className="border-t border-base-300 bg-side">
           <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-20 sm:px-8 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
-            <h2 id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              The small things that make a timer worth keeping open
-            </h2>
+            <Reveal>
+              <h2 id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                The small things that make a timer worth keeping open
+              </h2>
+            </Reveal>
             <ul className="m-0 list-none p-0">
-              {FEATURES.map((f) => (
-                <li key={f.title} className="border-t border-base-300 py-6 first:border-t-0 first:pt-0">
+              {FEATURES.map((f, i) => (
+                <Reveal as="li" key={f.title} delay={i * 0.07} className="border-t border-base-300 py-6 first:border-t-0 first:pt-0">
                   <h3 className="text-lg font-semibold">{f.title}</h3>
                   <p className="mt-1.5 leading-relaxed text-muted">{f.body}</p>
-                </li>
+                </Reveal>
               ))}
             </ul>
           </div>
@@ -186,31 +170,33 @@ export function LandingPage() {
 
         {/* How it works */}
         <section id="how-it-works" aria-labelledby="how-heading" className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-8">
-          <h2 id="how-heading" className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
-            Three steps from a blank list to a finished pomodoro
-          </h2>
+          <Reveal>
+            <h2 id="how-heading" className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
+              Three steps from a blank list to a finished pomodoro
+            </h2>
+          </Reveal>
           <ol className="m-0 mt-12 grid list-none gap-10 p-0 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <li key={s.n} className="border-t-2 border-signal pt-5">
+            {STEPS.map((s, i) => (
+              <Reveal as="li" key={s.n} delay={i * 0.12} className="step border-t-2 border-signal pt-5">
                 <span className="font-mono text-sm text-signal-text">{s.n}</span>
                 <h3 className="mt-3 text-xl font-semibold">{s.title}</h3>
                 <p className="mt-2 leading-relaxed text-muted">{s.body}</p>
-              </li>
+              </Reveal>
             ))}
           </ol>
         </section>
 
         {/* Closing call to action */}
         <section className="border-t border-base-300 bg-side">
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:px-8 md:flex-row md:items-center md:justify-between">
+          <Reveal className="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:px-8 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-4">
               <LogoMark size={40} />
               <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Ready for your first pomodoro?</h2>
             </div>
-            <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25">
+            <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5">
               Continue with Google
             </SignInButton>
-          </div>
+          </Reveal>
         </section>
       </main>
 
