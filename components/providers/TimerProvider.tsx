@@ -14,6 +14,7 @@ import { createSession } from "@/actions/sessions";
 import type { TimerMode, TimerState } from "@/types";
 import type { UserSettings } from "@/types";
 import { MIN_PARTIAL_SESSION_SECONDS } from "@/lib/timer-constants";
+import { base64ToArrayBuffer, playFallbackChime } from "@/lib/audio";
 
 interface TimerContextValue {
   state: TimerState;
@@ -137,6 +138,8 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     gain: GainNode;
   } | null>(null);
   const completingRef = useRef(false);
+  // The run whose bell has already rung, so a save retry doesn't ring it again.
+  const belledRunRef = useRef<string | null>(null);
   const partialPersistedRef = useRef(false);
   // One id per timer run (start -> complete/reset). Sent with every save so the
   // server records a run at most once, however many save paths fire.
@@ -206,13 +209,21 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       const ctx = audioContextRef.current;
       const buffer = bellBufferRef.current;
       const keepAlive = keepAliveRef.current;
-      if (!ctx || !buffer) {
+      if (!ctx) {
         if (keepAlive) stopKeepAlive();
         return;
       }
       try {
         if (ctx.state === "suspended") {
           ctx.resume();
+        }
+        if (!buffer) {
+          // The recording didn't load: ring a built-in chime rather than nothing.
+          const last = playFallbackChime(ctx, volume);
+          last.onended = () => {
+            if (keepAliveRef.current === keepAlive) stopKeepAlive();
+          };
+          return;
         }
         const source = ctx.createBufferSource();
         source.buffer = buffer;
@@ -251,13 +262,17 @@ export function TimerProvider({ children }: { children: ReactNode }) {
         await ctx.resume();
       }
       if (!bellBufferRef.current) {
-        const response = await fetch("/sounds/bell.mp3");
-        const arrayBuffer = await response.arrayBuffer();
-        bellBufferRef.current = await ctx.decodeAudioData(arrayBuffer);
+        // Embedded in the bundle (not fetched), so a download manager can't
+        // intercept it. See lib/bell-sound-data.ts.
+        const { BELL_MP3_BASE64 } = await import("@/lib/bell-sound-data");
+        bellBufferRef.current = await ctx.decodeAudioData(base64ToArrayBuffer(BELL_MP3_BASE64));
         // The first session may already be running while the bell decoded.
         if (targetEndTimeRef.current) startKeepAlive();
       }
-    } catch {}
+    } catch (e) {
+      // Don't fail silently: playBell will use the built-in chime instead.
+      console.warn("Couldn't load the bell sound; using the built-in chime.", e);
+    }
   }, [startKeepAlive]);
 
   const stopInterval = useCallback(() => {
@@ -384,6 +399,14 @@ export function TimerProvider({ children }: { children: ReactNode }) {
 
       const duration = modeToSeconds(mode, s);
       const runId = runIdRef.current;
+
+      // Ring the moment the timer hits zero: the sound must not depend on how
+      // long the save takes (or whether it succeeds).
+      if (s.soundEnabled && belledRunRef.current !== runId) {
+        belledRunRef.current = runId;
+        playBell(s.soundVolume / 100);
+      }
+
       // Retrying is safe: the run id makes the save idempotent on the server.
       let saved = await saveSession(mode, true, duration, runId);
       for (let attempt = 1; !saved && attempt <= 2; attempt++) {
@@ -400,12 +423,6 @@ export function TimerProvider({ children }: { children: ReactNode }) {
       }
       resetProgressRefs();
       window.dispatchEvent(new Event("pomodoro-session-saved"));
-
-      // The keep-alive has been keeping the context running (and the background
-      // timers unthrottled); playBell stops it after the bell finishes.
-      if (s.soundEnabled) {
-        playBell(s.soundVolume / 100);
-      }
 
       if (mode === "focus") {
         const newCount = completedPomodoros + 1;
