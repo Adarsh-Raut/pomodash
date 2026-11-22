@@ -202,7 +202,15 @@ export function LandingPage() {
 
       <footer className="border-t border-base-300">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted sm:px-8">
-          <span>© {new Date().getFullYear()} Pomodash</span>
+          <span>
+            © {new Date().getFullYear()} Pomodash · Made by{" "}
+            <a
+              href="https://adarshraut.vercel.app"
+              className="underline underline-offset-4 hover:text-base-content"
+            >
+              Adarsh Raut
+            </a>
+          </span>
           <Link href="/" className="inline-flex min-h-11 items-center hover:text-base-content">
             Back to top
           </Link>
