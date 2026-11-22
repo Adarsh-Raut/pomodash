@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   title: { template: "%s | Pomodash", default: "Pomodash — Stay Focused" },
   description:
     "A calm Pomodoro timer with tasks, weekly stats and streaks that follow your time zone.",
+  // The app ships its own light/dark themes. Dark Reader rewrites SVG attributes
+  // before React hydrates, which triggers hydration warnings and mutes colours.
+  other: { "darkreader-lock": "true" },
 };
 
 export default function RootLayout({
