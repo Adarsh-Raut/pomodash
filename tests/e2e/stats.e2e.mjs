@@ -45,6 +45,21 @@ check("heatmap has 16 weeks x 7 days", cells === 112, String(cells));
 check("week view: one table row per day for screen readers", (await page.locator(".sr-only table tbody tr").count()) === 7);
 check("highlight cards are present", (await page.locator("section[aria-label=Highlights] article").count()) === 4);
 
+// Hovering a heatmap day names the day and its count.
+const cell = page.locator('[role=img][aria-label^="Heatmap"] > div').nth(60);
+await cell.scrollIntoViewIfNeeded();
+await cell.hover();
+await page.waitForTimeout(300);
+check("heatmap hover shows the day and pomodoro count", (await page.getByText(/\d+ pomodoros?|No pomodoros/).count()) > 0);
+
+// Hovering a task in the donut legend pops its slice and names it in the centre.
+const legendRow = page.locator("section[aria-labelledby=donut-heading] ul li").first();
+const taskName = (await legendRow.locator("span").nth(1).innerText()).trim();
+await legendRow.hover();
+await page.waitForTimeout(500);
+const centre = await page.locator("section[aria-labelledby=donut-heading] .pointer-events-none").innerText();
+check("donut hover names the slice and its share", centre.includes(taskName) && centre.includes("% of your time"), centre);
+
 await page.getByRole("button", { name: "Month" }).click();
 await page.waitForTimeout(1500);
 const monthRows = await page.locator(".sr-only table tbody tr").count();
