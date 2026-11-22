@@ -230,7 +230,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
                 step={5}
                 value={values.soundVolume}
                 onChange={(e) => setValues((s) => ({ ...s, soundVolume: Number(e.target.value) }))}
-                className="range range-primary range-sm flex-1"
+                className="range range-primary range-sm h-11 flex-1"
               />
               <Volume2 className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
             </div>

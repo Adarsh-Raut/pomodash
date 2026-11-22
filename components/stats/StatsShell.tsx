@@ -99,7 +99,12 @@ export function StatsShell({ initialSnapshot, consistency }: StatsShellProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Stats</h1>
+          <p className="mt-1 text-sm text-muted">Your focus patterns, by day and by task.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Period" className="flex gap-0.5 rounded-xl border border-base-300 bg-side p-[3px]">
           {PERIOD_OPTIONS.map(({ value, label: pLabel }) => (
             <button
@@ -137,7 +142,8 @@ export function StatsShell({ initialSnapshot, consistency }: StatsShellProps) {
             <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
           </button>
         </div>
-      </div>
+        </div>
+      </header>
 
       {error && (
         <p role="alert" className="text-sm text-error">
@@ -167,6 +173,7 @@ export function StatsShell({ initialSnapshot, consistency }: StatsShellProps) {
                   {label} · {formatDuration(totalMins * 60)} total
                 </p>
               </div>
+              <span className="text-xs text-muted">time per {period === "year" ? "month" : "day"}</span>
             </div>
             <div className="mt-5">
               <TaskStackedChart
@@ -176,11 +183,11 @@ export function StatsShell({ initialSnapshot, consistency }: StatsShellProps) {
               />
             </div>
             {legend.length > 0 && totalMins > 0 && (
-              <ul className="m-0 mt-4 flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0">
+              <ul className="m-0 mt-5 flex list-none flex-wrap items-center gap-x-6 gap-y-2.5 p-0">
                 {legend.map((t) => (
-                  <li key={t.id} className="flex items-center gap-1.5 text-xs text-muted">
+                  <li key={t.id} className="flex items-center gap-2 text-xs text-muted">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colors.get(t.id.replace("__partial", "")) }} aria-hidden="true" />
-                    <span className="max-w-[160px] truncate">{t.title.replace(" (partial)", "")}</span>
+                    <span className="max-w-[180px] truncate">{t.title.replace(" (partial)", "")}</span>
                   </li>
                 ))}
                 {hasPartial && <li className="text-xs text-muted">Stripes = partial session</li>}
