@@ -6,14 +6,18 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import type { CreateSessionInput } from "@/types";
 import { recordSession } from "@/lib/sessions";
+import { buildHeatmap, HEATMAP_WEEKS, type Heatmap } from "@/lib/heatmap";
 import { getUserTimeZone } from "@/lib/tz-server";
 import {
+  addDays,
   bucketKeyFor,
   calculateStreaks,
   dayKey,
   getPeriodRange,
   getTodayRange,
+  startOfDay,
   toYmd,
+  weekdayMon0,
   type StatsPeriod,
 } from "@/lib/tz";
 import { getTaskStats } from "./tasks";
@@ -229,8 +233,9 @@ export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
   const userId = await requireUserId();
   const tz = await getUserTimeZone();
   const range = getPeriodRange(period, offset, tz);
+  const prevRange = getPeriodRange(period, offset + 1, tz);
 
-  const [rangeSessions, dayKeys, taskStats, chartData] = await Promise.all([
+  const [rangeSessions, previous, dayKeys, taskStats, chartData] = await Promise.all([
     prisma.pomodoroSession.findMany({
       where: {
         userId,
@@ -238,7 +243,18 @@ export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
         startedAt: { gte: range.start, lte: range.end },
       },
       orderBy: { startedAt: "asc" },
-      select: { completed: true, duration: true },
+      select: { completed: true, duration: true, startedAt: true },
+    }),
+    // The period before this one, for "vs last week/month/year".
+    prisma.pomodoroSession.aggregate({
+      where: {
+        userId,
+        type: "FOCUS",
+        completed: true,
+        startedAt: { gte: prevRange.start, lte: prevRange.end },
+      },
+      _sum: { duration: true },
+      _count: { _all: true },
     }),
     getCompletedDayKeys(userId, tz),
     getTaskStats(period, offset),
@@ -255,6 +271,19 @@ export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
     toYmd(new Date(), tz),
   );
 
+  // Completed focus per bucket (day, or month for a year view): sparkline + mini bars.
+  const bucketIndex = new Map(range.buckets.map((b, i) => [b.key, i]));
+  const trend = {
+    minutes: range.buckets.map(() => 0),
+    sessions: range.buckets.map(() => 0),
+  };
+  for (const item of completedSessions) {
+    const i = bucketIndex.get(bucketKeyFor(item.startedAt, range.bucketUnit, tz));
+    if (i === undefined) continue;
+    trend.minutes[i] += item.duration / 60;
+    trend.sessions[i] += 1;
+  }
+
   return {
     period,
     offset,
@@ -269,8 +298,65 @@ export async function getStatsSnapshot(period: StatsPeriod, offset: number) {
       tasksTracked: taskStats.length,
       tasksCompleted: taskStats.filter((task) => task.completed).length,
     },
+    previous: {
+      totalFocusTime: previous._sum.duration ?? 0,
+      completedSessions: previous._count._all,
+    },
+    trend,
     taskStats,
     chartData,
+  };
+}
+
+export type Consistency = Heatmap & {
+  dailyGoal: number;
+  todayDone: number;
+  currentStreak: number;
+  longestStreak: number;
+  /** Last 7 days, oldest first. */
+  last7: { key: string; label: string; active: boolean }[];
+};
+
+/** The last 16 weeks of completed pomodoros per day, in the user's time zone. */
+export async function getConsistency(): Promise<Consistency> {
+  const userId = await requireUserId();
+  const tz = await getUserTimeZone();
+  const today = toYmd(new Date(), tz);
+  const start = startOfDay(addDays(today, -weekdayMon0(today) - (HEATMAP_WEEKS - 1) * 7), tz);
+
+  const [settings, rows, dayKeys] = await Promise.all([
+    prisma.settings.findUnique({ where: { userId }, select: { dailyGoal: true } }),
+    prisma.$queryRaw<{ day: string; count: bigint }[]>`
+      SELECT to_char(("startedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS day,
+             COUNT(*) AS count
+      FROM "PomodoroSession"
+      WHERE "userId" = ${userId} AND "type" = 'FOCUS' AND "completed" = true
+        AND "startedAt" >= ${start}
+      GROUP BY 1
+    `,
+    getCompletedDayKeys(userId, tz),
+  ]);
+
+  const goal = settings?.dailyGoal ?? 8;
+  const counts = new Map(rows.map((r) => [r.day, Number(r.count)]));
+  const heatmap = buildHeatmap(counts, today, goal);
+  const { currentStreak, longestStreak } = calculateStreaks(dayKeys, today);
+  const todayKey = dayKey(new Date(), tz);
+
+  const WD = ["M", "T", "W", "T", "F", "S", "S"];
+  const last7 = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(today, i - 6);
+    const key = `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    return { key, label: WD[weekdayMon0(d)], active: (counts.get(key) ?? 0) > 0 };
+  });
+
+  return {
+    ...heatmap,
+    dailyGoal: goal,
+    todayDone: counts.get(todayKey) ?? 0,
+    currentStreak,
+    longestStreak,
+    last7,
   };
 }
 
