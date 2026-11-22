@@ -130,10 +130,19 @@ function TaskItem({
           <span
             className={cn(
               "flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.5px] transition-colors",
-              isActive ? "border-signal bg-signal" : "border-muted group-hover/check:border-signal",
+              isActive
+                ? "border-signal bg-signal"
+                : "border-muted group-hover/check:border-signal group-hover/check:bg-signal group-focus-visible/check:border-signal group-focus-visible/check:bg-signal",
             )}
           >
-            <Check className="hidden h-2.5 w-2.5 text-primary-content group-hover/check:block" aria-hidden="true" />
+            <Check
+              strokeWidth={3}
+              className={cn(
+                "h-2.5 w-2.5 text-primary-content group-hover/check:opacity-100 group-focus-visible/check:opacity-100",
+                "opacity-0",
+              )}
+              aria-hidden="true"
+            />
           </span>
         </button>
         <button
@@ -152,16 +161,14 @@ function TaskItem({
             {task.completedPomodoros}/{task.estimatedPomodoros}
           </span>
         </button>
-        {!isActive && (
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete ${task.title}`}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-error"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Delete ${task.title}`}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-error"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </li>
   );

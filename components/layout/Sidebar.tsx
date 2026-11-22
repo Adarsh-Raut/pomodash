@@ -76,7 +76,7 @@ export function Sidebar({ user, goal }: SidebarProps) {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-58 shrink-0 flex-col gap-6 border-r border-base-300 bg-side px-3 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-58 shrink-0 flex-col gap-6 overflow-y-auto border-r border-base-300 bg-side px-3 py-5 lg:flex">
         <div className="px-2">
           <Logo href="/dashboard" />
         </div>
