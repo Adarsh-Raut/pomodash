@@ -1,17 +1,25 @@
 import Link from "next/link";
+import { HOURGLASS_PATH, BRAND } from "@/lib/brand";
 
+/** The hourglass mark. Takes the theme's primary blue, so it works in light and dark. */
 export function LogoMark({ size = 24 }: { size?: number }) {
   return (
-    <span
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-[7px] bg-primary"
-      style={{ width: size, height: size }}
+      className="shrink-0 text-primary"
     >
-      <span
-        className="rounded-full border-2 border-primary-content"
-        style={{ width: size * 0.38, height: size * 0.38 }}
+      <path
+        d={HOURGLASS_PATH}
+        stroke="currentColor"
+        strokeWidth={BRAND.strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-    </span>
+    </svg>
   );
 }
 
@@ -21,7 +29,7 @@ export function Logo({ href = "/", className = "" }: { href?: string; className?
       href={href}
       className={`inline-flex min-h-11 items-center gap-2.5 text-[15px] font-semibold tracking-tight ${className}`}
     >
-      <LogoMark />
+      <LogoMark size={26} />
       Pomodash
     </Link>
   );

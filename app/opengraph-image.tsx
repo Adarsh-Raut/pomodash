@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { HOURGLASS_PATH } from "@/lib/brand";
 
 export const alt = "Pomodash — a calm Pomodoro timer";
 export const size = { width: 1200, height: 630 };
@@ -21,9 +22,9 @@ export default function OpengraphImage() {
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 560 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 36, fontWeight: 600 }}>
-            <div style={{ width: 48, height: 48, borderRadius: 12, background: "#4c9bff", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <div style={{ width: 20, height: 20, borderRadius: 20, border: "5px solid #0b1626" }} />
-            </div>
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none">
+              <path d={HOURGLASS_PATH} stroke="#4c9bff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
             Pomodash
           </div>
           <div style={{ fontSize: 68, fontWeight: 600, lineHeight: 1.05, letterSpacing: -2 }}>
