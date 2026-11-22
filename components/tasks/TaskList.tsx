@@ -127,19 +127,21 @@ function TaskItem({
           aria-label={`Mark ${task.title} as done`}
           className="group/check inline-flex h-11 w-11 shrink-0 items-center justify-center"
         >
+          {/* Original small size. On hover the circle outlines in blue and a
+              blue tick appears, readable on both the navy and the white theme. */}
           <span
             className={cn(
-              "flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] transition-colors",
+              "flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.5px] transition-colors",
               isActive
                 ? "border-signal bg-signal"
-                : "border-muted group-hover/check:border-signal group-hover/check:bg-signal group-focus-visible/check:border-signal group-focus-visible/check:bg-signal",
+                : "border-muted group-hover/check:border-signal-text group-focus-visible/check:border-signal-text",
             )}
           >
             <Check
-              strokeWidth={3}
+              strokeWidth={3.5}
               className={cn(
-                "h-3 w-3 text-primary-content group-hover/check:opacity-100 group-focus-visible/check:opacity-100",
-                "opacity-0",
+                "h-2.5 w-2.5 opacity-0 transition-opacity group-hover/check:opacity-100 group-focus-visible/check:opacity-100",
+                isActive ? "text-primary-content" : "text-signal-text",
               )}
               aria-hidden="true"
             />

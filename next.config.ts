@@ -18,22 +18,30 @@ const nextConfig: NextConfig = {
     removeConsole: process.env.NODE_ENV === "production",
   },
   async headers() {
+    // Hashed build assets are safe to cache forever, but in `next dev` the CSS
+    // keeps one filename while its content changes: an "immutable" header there
+    // makes the browser keep a stale stylesheet. So only send it in production.
+    const isProd = process.env.NODE_ENV === "production";
     return [
-      {
-        source: "/_next/static/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
+      ...(isProd
+        ? [
+            {
+              source: "/_next/static/:path*",
+              headers: [
+                {
+                  key: "Cache-Control",
+                  value: "public, max-age=31536000, immutable",
+                },
+              ],
+            },
+          ]
+        : []),
       {
         source: "/(.*)\\.(png|jpg|jpeg|svg|ico|webp|avif|mp3)",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=604800",
+            value: isProd ? "public, max-age=604800" : "no-cache",
           },
         ],
       },
