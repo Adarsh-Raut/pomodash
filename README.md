@@ -1,59 +1,64 @@
-# 🍅 Pomodash
+# Pomodash
 
-> A production-grade Pomodoro timer with task tracking, focus analytics, and a global leaderboard.
+> A calm Pomodoro timer with tasks, weekly stats and streaks that follow your time zone.
 
-**[Live Demo](https://pomodashpomo.vercel.app)** · Built with Next.js 15, Prisma 7, and NextAuth v5
+**[Live site](https://pomodashpomo.vercel.app)** · Next.js 16 · React 19 · Prisma 7 · Tailwind 4
 
----
+![Pomodash landing page](docs/screenshots/landing.png)
 
-## Overview
+Pomodash is the Pomodoro technique without the noise: pick a task, focus for 25 minutes, take a break, and watch your week add up.
 
-Pomodash helps you stay focused using the Pomodoro technique — 25-minute focus sessions alternating with short breaks. Every session is tracked, every task measured, and your productivity visualized across week, month, and year views.
+| Timer | Stats |
+| --- | --- |
+| ![Timer, dark theme](docs/screenshots/timer.png) | ![Stats page](docs/screenshots/stats.png) |
 
-![Dashboard Preview](public/preview.png)
+The same screens in the light theme:
+
+![Timer, light theme](docs/screenshots/timer-light.png)
+
+*Screenshots use the local demo data from `npm run seed`.*
 
 ---
 
 ## Features
 
-- 🔐 **Google OAuth** — one-click sign in via NextAuth v5
-- ⏱ **Pomodoro Timer** — focus, short break, and long break modes with custom durations
-- ✅ **Task Management** — create tasks, assign pomodoros, track completion
-- 📊 **Statistics** — stacked bar charts with week / month / year views and arrow navigation
-- 🔥 **Streaks** — current and longest daily focus streaks
-- 🏆 **Leaderboard** — top 20 users by focus time in the last 7 days
-- ⚙️ **Settings** — fully customizable timer durations, auto-start, and sound preferences
-- 🌙 **Dark Mode** — system-aware theme with no flash on load
-- 💀 **Loading Skeletons** — every page streams a skeleton instantly via React Suspense
-- 🚀 **Optimized** — 93 Lighthouse performance, 0ms TBT, 0.6s LCP
+- **Timer**: focus, short break and long break, with durations, long-break interval and auto-start you can change. It counts from the wall clock, so it stays accurate in a background tab. A bell rings the moment a session ends, and **Space** starts and pauses it.
+- **Never loses time**: if you reset, skip, pause and close the tab, or switch modes, the time you focused is saved as a partial session. Each run is saved exactly once.
+- **Tasks**: add tasks with a pomodoro estimate, pick one to work on, complete or delete it. "Done" counts come from your completed sessions, so they can't drift.
+- **Stats**: highlight cards (focus time with a comparison to the previous week, month or year, sessions, streak, today's goal), a 16-week **consistency heatmap**, stacked focus time by task, a share-of-time donut and a task breakdown. Week, Month and Year views with previous/next.
+- **Time-zone aware**: days, weeks and streaks follow your calendar, not the server's, so a late-night session counts for the day you worked.
+- **Leaderboard**: top focus time over the last seven days (completed sessions only).
+- **Themes**: a navy dark theme and a white "sky" light theme, same blues, toggled in the sidebar.
+- **Accessible**: keyboard operable, visible focus, labelled controls, and every screen is checked with axe at phone, tablet and desktop widths in both themes. Charts have a hidden data table for screen readers.
+- **Honest defaults**: sample data is always labelled, and nothing is shown that the app doesn't do.
 
 ---
 
-## Tech Stack
+## Tech stack
 
-| Layer      | Technology                                           |
-| ---------- | ---------------------------------------------------- |
-| Framework  | Next.js 15 (App Router, Turbopack)                   |
-| Language   | TypeScript (strict mode)                             |
-| Auth       | NextAuth v5 (Google OAuth, Prisma adapter)           |
-| Database   | PostgreSQL via Neon (serverless, connection pooling) |
-| ORM        | Prisma 7 (pg adapter)                                |
-| Styling    | Tailwind CSS + DaisyUI                               |
-| Charts     | Recharts (stacked bar)                               |
-| Animation  | Framer Motion                                        |
-| Deployment | Vercel                                               |
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 16 (App Router, Turbopack), React 19, TypeScript |
+| Auth | NextAuth v5 (Google OAuth, JWT sessions, Prisma adapter) |
+| Database | PostgreSQL (Neon in production, Docker locally), Prisma 7 with the `pg` adapter |
+| Validation | Zod on every server action and API route |
+| Styling | Tailwind CSS 4 + DaisyUI 5, custom Navy and Sky themes (`app/globals.css`) |
+| Charts | Chart.js 4 via react-chartjs-2 (lazy-loaded, canvas); heatmap and mini charts are plain HTML/SVG |
+| Fonts and icons | Geist and Geist Mono (`next/font`), lucide-react |
+| Tests | Vitest (unit and integration), Playwright and axe-core (browser and accessibility) |
+| Hosting | Vercel |
 
 ---
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- Node.js 18+
-- PostgreSQL database (local Docker or [Neon](https://neon.tech))
-- Google OAuth credentials
+- Node.js 20.9 or newer
+- Docker (for the local database), or any PostgreSQL you can point `DATABASE_URL` at
+- Google OAuth credentials, unless you only use the local dev login
 
-### 1. Clone and install
+### 1. Install
 
 ```bash
 git clone https://github.com/Adarsh-Raut/pomodash.git
@@ -61,84 +66,139 @@ cd pomodash
 npm install
 ```
 
-### 2. Environment variables
-
-Create `.env.local`:
-
-```env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE?sslmode=require"
-
-AUTH_SECRET="your-random-secret-min-32-chars"
-AUTH_GOOGLE_ID="your-google-client-id"
-AUTH_GOOGLE_SECRET="your-google-client-secret"
-```
-
-### 3. Database setup
+### 2. Start a local database
 
 ```bash
-# Run migrations
-npx prisma migrate deploy
-
-# Generate Prisma client
-npx prisma generate
-
-# (Optional) Seed with sample data
-npm run seed
+docker compose up -d db          # Postgres 16 on localhost:5441
 ```
 
-### 4. Run locally
+### 3. Configure
+
+```bash
+cp .env.example .env.local
+```
+
+The defaults already match the Docker database. Fill in the Google values if you want real sign-in (see below). The variables are:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string |
+| `NEXTAUTH_URL` | The URL the app is served from, for example `http://localhost:3000` |
+| `NEXTAUTH_SECRET` | Random string, 32 characters or more |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
+| `DEV_LOGIN`, `NEXT_PUBLIC_DEV_LOGIN` | Optional, **local only**: shows a one-click login box for the seeded users |
+
+### 4. Create the tables and demo data
+
+The Prisma CLI reads only `.env`, so pass the database URL explicitly for local commands:
+
+```bash
+export DATABASE_URL="postgresql://pomodash:pomodash@localhost:5441/pomodash"
+npx prisma migrate deploy
+npm run seed          # local only; refuses to run against a non-local database
+```
+
+The seed creates 12 `@example.com` users. `alice@example.com` has a hand-shaped history (12-day streak, a full 16-week heatmap, busy Tuesdays and Thursdays) so the Stats page has something to show.
+
+### 5. Run
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open [http://localhost:3000](http://localhost:3000). With `DEV_LOGIN=1` and `NEXT_PUBLIC_DEV_LOGIN=1` set, a small box on the landing page signs you in as any seeded user, with no Google account needed. It exists only in `next dev`, and never in a production build.
+
+> **Tip:** if styles ever look stale in the browser while developing, hard-refresh (Ctrl+Shift+R) or use a fresh port. After editing the theme blocks in `app/globals.css`, restart the dev server.
+
+### Google sign-in
+
+1. Open the [Google Cloud Console](https://console.cloud.google.com) and create an OAuth 2.0 Client ID (Web application).
+2. Add the origin and redirect URI for each environment:
+
+| Environment | Origin | Redirect URI |
+| --- | --- | --- |
+| Local | `http://localhost:3000` | `http://localhost:3000/api/auth/callback/google` |
+| Production | `https://your-app.vercel.app` | `https://your-app.vercel.app/api/auth/callback/google` |
 
 ---
 
-## Google OAuth Setup
+## Testing
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. Create an OAuth 2.0 Client ID (Web application)
-3. Add authorized origins and redirect URIs:
+```bash
+npm run verify        # types + lint + unit/integration tests
+npm test              # unit and integration tests only
+npm run build         # lint runs first (prebuild), then the production build
+```
 
-| Environment | Origin                        | Redirect URI                                           |
-| ----------- | ----------------------------- | ------------------------------------------------------ |
-| Local       | `http://localhost:3000`       | `http://localhost:3000/api/auth/callback/google`       |
-| Production  | `https://your-app.vercel.app` | `https://your-app.vercel.app/api/auth/callback/google` |
+**Integration tests** run the real server actions against a real local Postgres. Create the test database once:
+
+```bash
+docker exec pomodash-local-db psql -U pomodash -d postgres -c 'CREATE DATABASE pomodash_test'
+DATABASE_URL=postgresql://pomodash:pomodash@localhost:5441/pomodash_test npx prisma migrate deploy
+```
+
+They refuse to run against any non-local database.
+
+**Browser tests** (Playwright + axe) need a running dev server with the dev login enabled and the seeded database:
+
+```bash
+npx playwright install chromium          # once
+npm run dev -- -p 3200 &                 # or any port, then:
+export BASE_URL=http://localhost:3200
+
+node tests/e2e/timer.e2e.mjs       # save paths: completed, reset, pause + close, skip, Space
+node tests/e2e/audio.e2e.mjs       # the bell: rings, no audio request, rings before a slow save, fallback chime
+node tests/e2e/stats.e2e.mjs       # charts drawn, heatmap, periods, hover behaviour, theme
+node tests/e2e/brand.e2e.mjs       # icons and logo
+node tests/e2e/responsive.e2e.mjs  # every screen at 375/768/1280 px: overflow, axe WCAG AA, tap targets
+THEME=light node tests/e2e/responsive.e2e.mjs
+```
+
+The browser tests use the dedicated user `noah@example.com`, so they never overwrite the demo data on `alice`.
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
-src/
-├── app/
-│   ├── (auth)/           # Login page
-│   ├── (dashboard)/      # Protected routes
-│   │   ├── dashboard/    # Timer + tasks
-│   │   ├── stats/        # Analytics
-│   │   ├── leaderboard/  # Rankings
-│   │   └── settings/     # User preferences
-│   └── layout.tsx        # Root layout with theme script
-├── actions/              # Server actions (sessions, tasks, settings)
-├── components/
-│   ├── dashboard/        # DashboardClient, timer context
-│   ├── stats/            # StatsShell, TaskStackedChart
-│   ├── tasks/            # TaskList, TaskItem
-│   ├── timer/            # TimerCard, SessionTypeSelector
-│   ├── layout/           # Navbar
-│   └── settings/         # SettingsForm
-├── lib/
-│   ├── auth.ts           # NextAuth config
-│   ├── prisma.ts         # Prisma client with connection pool
-│   └── utils.ts          # formatDuration, getDateRange, etc.
-└── types/                # Shared TypeScript types
-prisma/
-├── schema.prisma
-├── migrations/
-└── seed.ts
+app/
+├── (dashboard)/            # Signed-in screens: sidebar shell + pages
+│   ├── dashboard/          #   Timer and tasks
+│   ├── stats/              #   Stats
+│   ├── leaderboard/
+│   └── settings/
+├── api/
+│   ├── auth/[...nextauth]/ #   Auth handlers
+│   └── sessions/partial/   #   Receives the tab-close beacon for cut-short runs
+├── page.tsx                # Landing page (signed-out)
+├── layout.tsx              # Fonts, theme script, metadata
+├── icon.svg, apple-icon.tsx, opengraph-image.tsx, favicon.ico
+└── not-found.tsx, error.tsx
+actions/                    # Server actions: sessions, tasks, settings
+components/
+├── dashboard/  landing/  layout/  providers/  settings/  stats/  tasks/  timer/  ui/
+lib/
+├── auth.ts, env.ts, prisma.ts
+├── tz.ts, tz-server.ts     # Time-zone maths: ranges, buckets, streaks
+├── sessions.ts             # The single write path for sessions
+├── heatmap.ts, rate-limit.ts, audio.ts, bell-sound-data.ts, brand.ts, ...
+prisma/                     # schema.prisma, migrations/, seed.ts
+proxy.ts                    # Route protection (Next 16 middleware)
+tests/                      # unit/, integration/, e2e/
+docs/                       # design-research.md, screenshots/
 ```
+
+---
+
+## How it works
+
+- **One write path for sessions.** The server action and the tab-close beacon both go through `lib/sessions.ts`. Every run has a client-generated id, so retries, reset-then-close and double fires record it once. It also rate limits writes, rejects a "completed" session longer than the configured timer, caps logged time at 24 hours per rolling day (so the leaderboard can't be gamed with fake sessions), and checks a task belongs to you.
+- **Derived, not stored.** A task's "done" count is computed from completed focus sessions on read, so it can never disagree with your history.
+- **Time zones.** The browser's zone is stored in a cookie (`TimezoneSync`); `lib/tz.ts` turns it into day, week, month and year boundaries, and streaks are computed from the distinct days in your zone, with a bounded SQL query.
+- **The bell is embedded.** `lib/bell-sound-data.ts` holds the sound as base64 inside the JS bundle, because browsers' download managers intercept audio files and silently break playback. The bell rings the moment the timer reaches zero, before the save, and a built-in chime plays if decoding ever fails.
+- **Theming.** Two custom DaisyUI themes (`dark` = Navy, `light` = Sky) plus a few tokens (`--signal`, `--track`, `--heat-0..4`) in `app/globals.css`. Charts read these tokens, so they follow the theme toggle.
+- **Streaming.** Each screen streams a skeleton through React Suspense while its data loads; the chart code loads only on the Stats page.
+- **Rate limiting** is in-memory per server instance: good against bursts, not a global limit. Swap `lib/rate-limit.ts` for Upstash/Redis if you need a hard cap.
 
 ---
 
@@ -146,63 +206,41 @@ prisma/
 
 ### Vercel
 
-1. Push to GitHub
-2. Import project in [Vercel](https://vercel.com)
-3. Add environment variables (same as `.env.local` above, plus `NEXTAUTH_URL` set to your production URL)
-4. Deploy
+1. Push to GitHub and import the project in [Vercel](https://vercel.com).
+2. Set `DATABASE_URL`, `NEXTAUTH_URL` (your production URL), `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. **Do not** set `DEV_LOGIN` or `NEXT_PUBLIC_DEV_LOGIN`.
 
-### Neon Database
+### Neon database
 
-1. Create a project at [neon.tech](https://neon.tech)
-2. Enable **Connection Pooling** in the connection settings
-3. Use the **pooler URL** (contains `-pooler` in the hostname) as `DATABASE_URL`
-4. Run migrations against the production database:
+- Use Neon's **pooled** URL (hostname contains `-pooler`) as the runtime `DATABASE_URL`.
+- Run migrations on the **direct** connection (remove `-pooler` from the host).
+- **Order matters:** back up first (Neon console, create a child branch of `production`), apply `prisma migrate deploy`, and only then deploy code that needs the new schema.
 
 ```bash
-DATABASE_URL="your-neon-pooler-url" npx prisma migrate deploy
+DATABASE_URL="<direct-url>" npx prisma migrate status    # see what is pending
+DATABASE_URL="<direct-url>" npx prisma migrate deploy    # apply it
 ```
-
----
-
-## Architecture Notes
-
-### Timer Persistence
-
-The timer runs inside a `TimerProvider` context at the root layout level, so it continues running while navigating between pages.
-
-### Streaming with Suspense
-
-Every dashboard page uses React Suspense to stream a skeleton immediately while async data loads server-side. This gives instant visual feedback on navigation.
-
-### Data Caching
-
-Expensive queries (`getLeaderboard`, `getSessionStats`) are wrapped in `unstable_cache` with per-user cache keys and `revalidatePath` invalidation on new sessions.
-
-### Connection Pooling
-
-Prisma uses Neon's pooler endpoint with `pg.Pool` to share connections across serverless function invocations, significantly reducing cold start latency.
 
 ---
 
 ## Scripts
 
 ```bash
-npm run dev          # Start development server (Turbopack)
-npm run build        # Production build
-npm run start        # Start production server
-npm run seed         # Seed database with sample users and sessions
-npx prisma studio    # Open Prisma database GUI
-npx prisma migrate dev      # Create and apply a new migration
-npx prisma migrate deploy   # Apply migrations to production
+npm run dev          # Development server (Turbopack)
+npm run build        # Production build (runs lint first)
+npm run start        # Start the production server
+npm run verify       # Typecheck + lint + tests
+npm run seed         # Seed local demo data
+npx prisma studio    # Database GUI
+npx prisma migrate dev      # Create a migration (local)
+npx prisma migrate deploy   # Apply migrations
 ```
 
 ---
 
-## Author
+## Design notes
 
-**Adarsh Raut** — Full Stack Developer
-
----
+The design process, with the references that shaped it, is in [`docs/design-research.md`](docs/design-research.md).
 
 ## License
 
