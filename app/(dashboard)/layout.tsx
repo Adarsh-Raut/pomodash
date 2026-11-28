@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDashboardSummary } from "@/actions/sessions";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { GuestBanner } from "@/components/layout/GuestBanner";
 import { TimerProvider } from "@/components/providers/TimerProvider";
 import { TimezoneSync } from "@/components/providers/TimezoneSync";
 
@@ -25,7 +26,8 @@ export default async function DashboardLayout({
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader />
-        <TimerProvider>
+        {session.guest && <GuestBanner />}
+        <TimerProvider key={session.guest?.workspaceVersion ?? session.user.id}>
           <main className="flex-1">{children}</main>
         </TimerProvider>
       </div>

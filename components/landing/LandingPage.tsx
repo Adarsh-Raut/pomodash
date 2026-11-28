@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo, LogoMark } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SignInButton } from "./SignInButton";
+import { GuestCta } from "./GuestCta";
 import { DevLogin } from "./DevLogin";
 import { LiveRing } from "./LiveRing";
 import { Reveal } from "./Reveal";
@@ -103,22 +104,27 @@ function HeroPreview() {
   );
 }
 
-export function LandingPage() {
+const primaryButton = "btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5";
+
+export function LandingPage({ guestDemoEnabled }: { guestDemoEnabled: boolean }) {
   return (
     <div className="min-h-screen bg-page text-base-content">
       <DevLogin />
 
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-8">
-        <Logo href="/" />
-        <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
+      <header className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center gap-x-1 gap-y-1 px-3 py-2 sm:px-8">
+        <Logo href="/" className="shrink-0" />
+        <nav aria-label="Main" className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <a href="#features" className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted hover:text-base-content sm:inline-flex">
             Features
           </a>
           <a href="#how-it-works" className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted hover:text-base-content sm:inline-flex">
             How it works
           </a>
-          <ThemeToggle />
-          <SignInButton className="btn h-11 rounded-xl border-base-300 bg-transparent px-4 text-sm font-medium hover:bg-base-100">
+          <ThemeToggle className="shrink-0" />
+          {guestDemoEnabled && (
+            <GuestCta alignErrorRight className="btn btn-primary h-11 rounded-xl px-2 text-sm font-semibold sm:px-4" />
+          )}
+          <SignInButton className="btn h-11 rounded-xl border-base-300 bg-transparent px-2 text-sm font-medium hover:bg-base-100 sm:px-4">
             Sign in
           </SignInButton>
         </nav>
@@ -135,14 +141,19 @@ export function LandingPage() {
               Pomodash is a Pomodoro timer with tasks, weekly stats and streaks that follow your time zone. Calm, quick and out of your way.
             </p>
             <div className="rise mt-8 flex flex-wrap items-center gap-4" style={{ animationDelay: "0.24s" }}>
-              <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5">
+              {guestDemoEnabled && <GuestCta className={primaryButton} />}
+              <SignInButton className={guestDemoEnabled
+                ? "btn h-13 rounded-xl border-base-300 bg-transparent px-5 text-base font-medium hover:bg-base-100"
+                : primaryButton}>
                 Continue with Google
               </SignInButton>
               <a href="#how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-signal-text underline underline-offset-4 hover:no-underline">
                 See how it works
               </a>
             </div>
-            <p className="rise mt-4 text-sm text-muted" style={{ animationDelay: "0.32s" }}>Sign in with your Google account. Nothing to install.</p>
+            <p className="rise mt-4 text-sm text-muted" style={{ animationDelay: "0.32s" }}>
+              {guestDemoEnabled ? "The demo includes sample tasks and focus history. No account needed." : "Sign in with your Google account. Nothing to install."}
+            </p>
           </div>
           <div className="rise" style={{ animationDelay: "0.2s" }}>
             <HeroPreview />
@@ -193,9 +204,9 @@ export function LandingPage() {
               <LogoMark size={40} />
               <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Ready for your first pomodoro?</h2>
             </div>
-            <SignInButton className="btn btn-primary h-13 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5">
-              Continue with Google
-            </SignInButton>
+            {guestDemoEnabled ? <GuestCta className={primaryButton} /> : (
+              <SignInButton className={primaryButton}>Continue with Google</SignInButton>
+            )}
           </Reveal>
         </section>
       </main>
@@ -206,7 +217,7 @@ export function LandingPage() {
             © {new Date().getFullYear()} Pomodash · Made by{" "}
             <a
               href="https://adarshraut.vercel.app"
-              className="underline underline-offset-4 hover:text-base-content"
+              className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-base-content"
             >
               Adarsh Raut
             </a>

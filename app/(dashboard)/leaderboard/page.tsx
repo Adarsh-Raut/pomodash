@@ -12,7 +12,7 @@ import LeaderboardLoading from "./loading";
 export const metadata: Metadata = { title: "Leaderboard" };
 
 async function LeaderboardContent() {
-  const entries = await getLeaderboard();
+  const { entries, demoScore } = await getLeaderboard();
 
   return (
     <PageContainer
@@ -20,11 +20,29 @@ async function LeaderboardContent() {
       description="Top focus time in the last 7 days. Completed sessions only."
       size="md"
     >
+      {demoScore && (
+        <section aria-labelledby="demo-score" className="mb-5 rounded-2xl border border-base-300 bg-base-100 p-5">
+          <h2 id="demo-score" className="text-base font-semibold">Your demo score</h2>
+          <p className="mt-1 text-sm text-muted">Guest demo · Visible only to you</p>
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            <div>
+              <dt className="text-muted">Sessions</dt>
+              <dd className="mt-1 font-mono tabular-nums">{demoScore.sessionsCompleted}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Focus time</dt>
+              <dd className="mt-1 font-mono tabular-nums">{formatDuration(demoScore.totalFocusTime)}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
       {entries.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-base-300 bg-base-100 px-6 py-16 text-center">
           <Trophy className="h-8 w-8 text-muted" aria-hidden="true" />
           <h2 className="mt-4 text-base font-semibold">No sessions yet</h2>
-          <p className="mt-1 text-sm text-muted">Complete a focus session to get on the board.</p>
+          <p className="mt-1 text-sm text-muted">
+            {demoScore ? "Account rankings will appear here as focus sessions are completed." : "Complete a focus session to get on the board."}
+          </p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-base-300 bg-base-100" tabIndex={0} role="region" aria-label="Leaderboard table">

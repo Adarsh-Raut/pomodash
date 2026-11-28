@@ -22,6 +22,8 @@ import {
 } from "@/lib/tz";
 import { getTaskStats } from "./tasks";
 
+const LEADERBOARD_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 async function requireUserId() {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Unauthorized");
@@ -82,13 +84,15 @@ export async function getTodaySessions() {
 }
 
 export async function getLeaderboard() {
-  const userId = await requireUserId();
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const userId = session.user.id;
 
   // The ranking is the same for everyone, so it is cached once; only the
   // "this is me" flag is per-viewer.
   const rows = await unstable_cache(
     async () => {
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const sevenDaysAgo = new Date(Date.now() - LEADERBOARD_WINDOW_MS);
 
       const results = await prisma.pomodoroSession.groupBy({
         by: ["userId"],
@@ -96,6 +100,7 @@ export async function getLeaderboard() {
           type: "FOCUS",
           completed: true,
           startedAt: { gte: sevenDaysAgo },
+          user: { isGuest: false },
         },
         _sum: { duration: true },
         _count: { id: true },
@@ -118,11 +123,28 @@ export async function getLeaderboard() {
         sessionsCompleted: r._count.id,
       }));
     },
-    ["leaderboard"],
+    ["leaderboard-accounts"],
     { revalidate: 300, tags: ["leaderboard"] },
   )();
 
-  return rows.map((r) => ({ ...r, isCurrentUser: r.userId === userId }));
+  const demo = session.guest ? await prisma.pomodoroSession.aggregate({
+    where: {
+      type: "FOCUS",
+      completed: true,
+      userId,
+      startedAt: { gte: new Date(Date.now() - LEADERBOARD_WINDOW_MS) },
+    },
+    _sum: { duration: true },
+    _count: { id: true },
+  }) : null;
+
+  return {
+    entries: rows.map((r) => ({ ...r, isCurrentUser: r.userId === userId })),
+    demoScore: demo ? {
+      totalFocusTime: demo._sum.duration ?? 0,
+      sessionsCompleted: demo._count.id,
+    } : null,
+  };
 }
 
 export type ChartBucket = { key: string; date: string };

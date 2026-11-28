@@ -4,30 +4,31 @@
 
 **[Live site](https://pomodashpomo.vercel.app)** · Next.js 16 · React 19 · Prisma 7 · Tailwind 4
 
-![Pomodash landing page](docs/screenshots/landing.png)
+![Pomodash landing page with the Try the demo button](docs/screenshots/landing.webp)
 
 Pomodash is the Pomodoro technique without the noise: pick a task, focus for 25 minutes, take a break, and watch your week add up.
 
 | Timer | Stats |
 | --- | --- |
-| ![Timer, dark theme](docs/screenshots/timer.png) | ![Stats page](docs/screenshots/stats.png) |
+| ![Guest demo timer and tasks in the dark theme](docs/screenshots/timer.webp) | ![Guest demo stats with a consistency heatmap and task charts](docs/screenshots/stats.webp) |
 
 The same screens in the light theme:
 
-![Timer, light theme](docs/screenshots/timer-light.png)
+![Guest demo timer and tasks in the light theme](docs/screenshots/timer-light.webp)
 
-*Screenshots use the local demo data from `npm run seed`.*
+*Screenshots show a guest workspace with sample tasks and focus history.*
 
 ---
 
 ## Features
 
+- **Guest demo**: click **Try the demo** to open a private workspace with sample tasks, focus history and stats. The workspace expires 24 hours after it starts. You can reset it to the sample data or sign in with Google to open your own workspace.
 - **Timer**: focus, short break and long break, with durations, long-break interval and auto-start you can change. It counts from the wall clock, so it stays accurate in a background tab. A bell rings the moment a session ends, and **Space** starts and pauses it.
 - **Never loses time**: if you reset, skip, pause and close the tab, or switch modes, the time you focused is saved as a partial session. Each run is saved exactly once.
 - **Tasks**: add tasks with a pomodoro estimate, pick one to work on, complete or delete it. "Done" counts come from your completed sessions, so they can't drift.
 - **Stats**: highlight cards (focus time with a comparison to the previous week, month or year, sessions, streak, today's goal), a 16-week **consistency heatmap**, stacked focus time by task, a share-of-time donut and a task breakdown. Week, Month and Year views with previous/next.
 - **Time-zone aware**: days, weeks and streaks follow your calendar, not the server's, so a late-night session counts for the day you worked.
-- **Leaderboard**: top focus time over the last seven days (completed sessions only).
+- **Leaderboard**: top focus time over the last seven days (completed sessions from registered accounts). Guests see their own demo score privately.
 - **Themes**: a navy dark theme and a white "sky" light theme, same blues, toggled in the sidebar.
 - **Accessible**: keyboard operable, visible focus, labelled controls, and every screen is checked with axe at phone, tablet and desktop widths in both themes. Charts have a hidden data table for screen readers.
 - **Honest defaults**: sample data is always labelled, and nothing is shown that the app doesn't do.
@@ -56,7 +57,7 @@ The same screens in the light theme:
 
 - Node.js 20.9 or newer
 - Docker (for the local database), or any PostgreSQL you can point `DATABASE_URL` at
-- Google OAuth credentials, unless you only use the local dev login
+- Google OAuth credentials for Google sign-in. The guest demo and local dev login work with the example placeholders.
 
 ### 1. Install
 
@@ -86,19 +87,20 @@ The defaults already match the Docker database. Fill in the Google values if you
 | `NEXTAUTH_URL` | The URL the app is served from, for example `http://localhost:3000` |
 | `NEXTAUTH_SECRET` | Random string, 32 characters or more |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
+| `GUEST_DEMO` | Set to `1` to enable **Try the demo** in development or production |
 | `DEV_LOGIN`, `NEXT_PUBLIC_DEV_LOGIN` | Optional, **local only**: shows a one-click login box for the seeded users |
 
-### 4. Create the tables and demo data
+### 4. Create the tables
 
 The Prisma CLI reads only `.env`, so pass the database URL explicitly for local commands:
 
 ```bash
 export DATABASE_URL="postgresql://pomodash:pomodash@localhost:5441/pomodash"
 npx prisma migrate deploy
-npm run seed          # local only; refuses to run against a non-local database
+npm run seed          # optional, for the local dev-login accounts
 ```
 
-The seed creates 12 `@example.com` users. `alice@example.com` has a hand-shaped history (12-day streak, a full 16-week heatmap, busy Tuesdays and Thursdays) so the Stats page has something to show.
+The guest demo generates its own sample data. The optional local seed creates 12 `@example.com` users, including `alice@example.com` with a hand-shaped history for exploring Stats.
 
 ### 5. Run
 
@@ -106,7 +108,7 @@ The seed creates 12 `@example.com` users. `alice@example.com` has a hand-shaped 
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). With `DEV_LOGIN=1` and `NEXT_PUBLIC_DEV_LOGIN=1` set, a small box on the landing page signs you in as any seeded user, with no Google account needed. It exists only in `next dev`, and never in a production build.
+Open [http://localhost:3000](http://localhost:3000) and click **Try the demo**. For the optional seeded accounts, set `DEV_LOGIN=1` and `NEXT_PUBLIC_DEV_LOGIN=1` to show the quick login box in `next dev`.
 
 > **Tip:** if styles ever look stale in the browser while developing, hard-refresh (Ctrl+Shift+R) or use a fresh port. After editing the theme blocks in `app/globals.css`, restart the dev server.
 
@@ -150,11 +152,12 @@ node tests/e2e/timer.e2e.mjs       # save paths: completed, reset, pause + close
 node tests/e2e/audio.e2e.mjs       # the bell: rings, no audio request, rings before a slow save, fallback chime
 node tests/e2e/stats.e2e.mjs       # charts drawn, heatmap, periods, hover behaviour, theme
 node tests/e2e/brand.e2e.mjs       # icons and logo
+node tests/e2e/guest.e2e.mjs       # guest workspace, isolation, reset and expiry (requires GUEST_DEMO=1)
 node tests/e2e/responsive.e2e.mjs  # every screen at 375/768/1280 px: overflow, axe WCAG AA, tap targets
 THEME=light node tests/e2e/responsive.e2e.mjs
 ```
 
-The browser tests use the dedicated user `noah@example.com`, so they never overwrite the demo data on `alice`.
+The timer and audio browser tests use the dedicated user `noah@example.com`. The stats and responsive checks use Alice’s sample workspace. The guest test creates and removes its own temporary identities.
 
 ---
 
@@ -209,6 +212,7 @@ docs/                       # design-research.md, screenshots/
 1. Push to GitHub and import the project in [Vercel](https://vercel.com).
 2. Set `DATABASE_URL`, `NEXTAUTH_URL` (your production URL), `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 3. **Do not** set `DEV_LOGIN` or `NEXT_PUBLIC_DEV_LOGIN`.
+4. Apply the guest migration before deploying. Set `GUEST_DEMO=1` to show the demo entry points. PostgreSQL limits starts to 120 per hour site-wide and five per hour per IP on Vercel. New starts also clear expired workspaces in batches. Production hosts without Vercel's client IP header share the five-start limit.
 
 ### Neon database
 
